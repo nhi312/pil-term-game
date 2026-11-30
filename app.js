@@ -15,7 +15,7 @@
   var TERMS = {}, QS = {}, INDEX = {};
   WEEKS.forEach(function (wk) {
     TERMS[wk.w] = (window.PIL_DATA[wk.w] || []).map(function (r, i) {
-      var it = { kind: "term", id: "t-" + wk.w + "-" + i, w: wk.w, t: r.t, m: r.m, e: r.e, x: r.x };
+      var it = { kind: "term", id: "t-" + wk.w + "-" + i, w: wk.w, t: r.t, m: r.m, e: r.e, x: r.x, xe: r.xe || "" };
       INDEX[it.id] = it; return it;
     });
     QS[wk.w] = ((window.PIL_QUESTIONS || {})[wk.w] || []).map(function (r, i) {
@@ -25,6 +25,8 @@
   });
   var ALL_TERMS = [].concat.apply([], WEEKS.map(function (wk) { return TERMS[wk.w]; }));
   var ALL_QS = [].concat.apply([], WEEKS.map(function (wk) { return QS[wk.w]; }));
+  var GLOSS = {}; // example text -> plain explanation of what that example is
+  ALL_TERMS.forEach(function (t) { if (t.xe && !GLOSS[t.x.toLowerCase()]) GLOSS[t.x.toLowerCase()] = t.xe; });
 
   /* ---------- Storage (optional; game works without it) ---------- */
   var store = {
@@ -98,9 +100,9 @@
     t2m: "What does this term mean?",
     m2t: "Which term matches this meaning?",
     e2t: "Explained like I'm 5. Which term is it?",
-    x2t: "Slide example. Which term does it illustrate?",
+    x2t: "Real example. Which term does it show?",
     t2e: "Which plain-English version fits this term?",
-    t2x: "Which slide example goes with this term?",
+    t2x: "Which real example shows this term?",
     ttf: "True or false?",
     pair: "Only one pair is matched correctly. Which?",
     scenario: "Apply it. What's the answer?",
@@ -114,13 +116,15 @@
   var FORM_LABEL = { t2m: "term → meaning", m2t: "meaning → term", e2t: "like I'm 5 → term", x2t: "example → term", t2e: "term → like I'm 5", t2x: "term → example", ttf: "true / false", pair: "matching pair" };
   // Every term is asked in one of eight forms, picked at random each time it comes up.
   var TERM_FORMS = ["t2m", "m2t", "e2t", "x2t", "t2e", "t2x", "ttf", "pair"];
+  function hasExample(it) { return !!it.xe && goodExample(it.x) && low(it.x).indexOf(low(it.t)) === -1; }
   function goodExample(x) { return x.length >= 6 && !/^s\.\s?\d/i.test(x) && !/^(Challenge|Week|Art\. 4 list)/.test(x); }
   function valid(type, it) {
     if (type === "t2m" || type === "ttf" || type === "pair") return true;
     if (type === "m2t") return low(it.m).indexOf(low(it.t)) === -1;
     if (type === "e2t") return it.e.length > 6 && low(it.e).indexOf(low(it.t)) === -1;
     if (type === "t2e") return it.e.length > 6 && low(it.e).indexOf(low(it.t)) === -1;
-    if (type === "x2t" || type === "t2x") return goodExample(it.x) && low(it.x).indexOf(low(it.t)) === -1;
+    if (type === "t2x") return hasExample(it);
+    if (type === "x2t") return hasExample(it) && low(it.x + " " + it.xe).indexOf(low(it.t.split(/ \/ | \(/)[0])) === -1;
     return false;
   }
   function pickType(it) {
@@ -166,10 +170,29 @@
     }
     var field = { t2m: "m", m2t: "t", e2t: "t", x2t: "t", t2e: "e", t2x: "x" }[type];
     var promptField = { t2m: "t", m2t: "m", e2t: "e", x2t: "x", t2e: "t", t2x: "t" }[type];
-    var keep = type === "t2e" ? function (o) { return o.e.length > 6; } : type === "t2x" ? function (o) { return goodExample(o.x); } : null;
+    var keep = type === "t2e" ? function (o) { return o.e.length > 6; } : type === "t2x" ? function (o) { return !!o.xe && goodExample(o.x); } : type === "x2t" ? function (o) { return low(o.x) !== low(it.x); } : null;
     correct = it[field];
     opts = shuffle([correct].concat(distractors(it, field, 3, keep)));
-    return { item: it, type: type, prompt: it[promptField], options: opts, answer: opts.indexOf(correct) };
+    var q = { item: it, type: type, prompt: it[promptField], options: opts, answer: opts.indexOf(correct) };
+    if (type === "x2t") q.promptGloss = it.xe;
+    if (type === "t2x") { q.gloss = {}; opts.forEach(function (o) { q.gloss[o] = o === it.x ? it.xe : (GLOSS[low(o)] || ""); }); }
+    return q;
+  }
+
+  /* ---------- Examples, explained ---------- */
+  function slideRef(x) {
+    // "s.13" -> "Slide 13", "W1 s.12" -> "Week 1, slide 12"
+    return String(x)
+      .replace(/^W(\d+)\s+s\.\s?([\d–-]+)/i, function (_, w, n) { return "Week " + w + ", slide" + (/[–-]/.test(n) ? "s " : " ") + n; })
+      .replace(/^s\.\s?([\d–-]+)/i, function (_, n) { return "Slide" + (/[–-]/.test(n) ? "s " : " ") + n; });
+  }
+  function exampleHtml(it) {
+    if (it.xe) return '<span class="label">Real example</span><p class="ex"><b>' + esc(it.x) + '</b></p><p class="ex-gloss">' + esc(it.xe) + "</p>";
+    return '<span class="label">Slide reference</span><p class="ex">' + esc(slideRef(it.x)) + "</p>";
+  }
+  function optText(q, o) {
+    var g = q.gloss && q.gloss[o];
+    return '<span class="txt">' + esc(o) + (g ? '<small class="gloss">' + esc(g) + "</small>" : "");
   }
 
   /* ---------- Decks ---------- */
@@ -269,7 +292,7 @@
     var flipCard =
       '<section class="flipcard-home paper white tilt-l" aria-labelledby="flip-title">' +
         '<h2 class="light-title" id="flip-title">Flip cards</h2>' +
-        '<p class="lede">Term on the front. Flip it for the like-I\'m-5 version, the official meaning and the slide it came from.</p>' +
+        '<p class="lede">Term on the front. Flip it for the like-I\'m-5 version, the official meaning and a real example, explained.</p>' +
         '<div class="chips"><button class="chip" data-flip-open="all">All ' + ALL_TERMS.length + "</button>" +
           WEEKS.map(function (wk) { return '<button class="chip" data-flip-open="' + wk.w + '">W' + pad(wk.w) + "</button>"; }).join("") + "</div>" +
         (knownIn(ALL_TERMS) ? '<p class="known-n">' + knownIn(ALL_TERMS) + " of " + ALL_TERMS.length + " marked “got it”</p>" : "") +
@@ -280,7 +303,7 @@
         '<section class="brief paper white holes tilt-l" aria-labelledby="title">' +
           '<div class="sticky"><span class="big">FINAL</span>' + SVG.uline + '<span class="small">exam prep</span></div>' +
           '<h1 class="display" id="title">Public International Law<span class="blue">Term Game</span></h1>' +
-          '<p class="lede">Cases, scenarios and every term from Weeks 1–10, each asked in several forms, one week at a time. Every answer comes with the official meaning, a plain-English version and the slide it came from.</p>' +
+          '<p class="lede">Cases, scenarios and every term from Weeks 1–10, each asked in several forms, one week at a time. Every answer comes with the official meaning, a plain-English version and a real example, explained.</p>' +
           '<ul class="week-list">' + weeksHtml + "</ul>" +
         "</section>" +
 
@@ -309,7 +332,7 @@
           '<aside class="doodle-card tilt-xl">' +
             '<span class="mono" style="color:#9d988d">PIL · Weeks 1–10</span>' +
             '<span class="hand">pick a week, circle the right answer</span>' +
-            "<p>Cases, scenarios, true or false, fill in the blank, odd one out, spot the difference and quick facts. Every term also comes up in eight forms, from matching pairs to slide examples.</p>" +
+            "<p>Cases, scenarios, true or false, fill in the blank, odd one out, spot the difference and quick facts. Every term also comes up in eight forms, from matching pairs to real examples.</p>" +
             '<div class="doodle-grid" aria-hidden="true">' + SVG.doodles.join("") + "</div>" +
             '<div class="blocks" aria-hidden="true"><div class="g">' + SVG.blockG + '</div><div class="b">' + SVG.blockB + '</div><div class="o">' + SVG.blockO + "</div></div>" +
           "</aside>" +
@@ -365,7 +388,7 @@
   }
 
   /* ---------- Flip cards ---------- */
-  // Front: the term. Back: like-I'm-5 first, then the official meaning and the slide example.
+  // Front: the term. Back: like-I'm-5 first, then the official meaning and a real example, explained.
   var known = store.get("known", {});
   var flip = null;
   function flipPool(key) { return key === "all" ? ALL_TERMS : (TERMS[+key] || []); }
@@ -466,7 +489,7 @@
         extra = " disabled";
       }
       return '<li><button class="' + cls + '" data-check-opt="' + i + '"' + extra + ' aria-label="Option ' + (i + 1) + ": " + esc(o) + '">' +
-        '<span class="n c-' + OPT_COLORS[i] + '">' + pad(i + 1) + '</span><span class="txt">' + esc(o) + mark + "</span></button></li>";
+        '<span class="n c-' + OPT_COLORS[i] + '">' + pad(i + 1) + "</span>" + optText(q, o) + mark + "</span></button></li>";
     }).join("");
     var foot;
     if (!answered) {
@@ -491,6 +514,7 @@
         '<div class="check-dots" aria-hidden="true">' + dots + "</div>" +
         '<p class="ask c-' + wk.color + '">' + ASK[q.type] + '<span class="kind">' + esc(FORM_LABEL[q.type]) + "</span></p>" +
         '<h2 class="prompt' + (promptLong ? " long" : "") + '" id="cprompt" tabindex="-1">' + esc(q.prompt) + "</h2>" +
+        (q.promptGloss ? '<p class="prompt-gloss"><span class="label">What this is</span>' + esc(q.promptGloss) + "</p>" : "") +
         '<ol class="options' + (q.options.length === 2 ? " two" : "") + '">' + opts + "</ol>" +
         '<div class="check-foot" aria-live="polite">' + foot + "</div>" +
       "</section>" +
@@ -540,7 +564,7 @@
               '<p class="fc-small">' + esc(it.t) + "</p>" +
               '<div class="eli fc-eli">' + SVG.heart + '<span class="label">Like I\'m 5</span><p>' + esc(it.e) + "</p></div>" +
               '<span class="label">Official meaning</span><p class="def">' + esc(it.m) + "</p>" +
-              '<span class="label">From the slides</span><p class="ex">' + esc(it.x) + "</p>" +
+              exampleHtml(it) +
             "</div>" +
           "</div>" +
         "</div>" +
@@ -591,7 +615,7 @@
         extra = " disabled";
       }
       return '<li><button class="' + cls + '" data-opt="' + i + '"' + extra + ' aria-label="Option ' + (i + 1) + ": " + esc(o) + '">' +
-        '<span class="n c-' + c + '">' + pad(i + 1) + '</span><span class="txt">' + esc(o) + mark + "</span></button></li>";
+        '<span class="n c-' + c + '">' + pad(i + 1) + "</span>" + optText(q, o) + mark + "</span></button></li>";
     }).join("");
 
     var feedback = "";
@@ -603,13 +627,13 @@
           (q.swappedFrom ? '<p class="swap">The meaning shown belongs to <b>' + esc(q.swappedFrom.t) + "</b>.</p>" : "") +
           '<span class="label">Official meaning</span><p class="def">' + esc(it.m) + "</p>" +
           '<div class="eli">' + SVG.heart + '<span class="label">Like I\'m 5</span><p>' + esc(it.e) + "</p></div>" +
-          '<span class="label">From the slides</span><p class="ex">' + esc(it.x) + "</p>";
+          exampleHtml(it);
       } else {
         body =
           '<span class="label">Answer</span><p class="term">' + esc(it.o[it.a]) + "</p>" +
           '<span class="label">Why</span><p class="def">' + esc(it.why) + "</p>" +
           (it.eli ? '<div class="eli">' + SVG.heart + '<span class="label">Like I\'m 5</span><p>' + esc(it.eli) + "</p></div>" : "") +
-          (it.ref ? '<span class="label">From the slides</span><p class="ex">' + esc(it.ref) + "</p>" : "");
+          (it.ref ? '<span class="label">Slide reference</span><p class="ex">' + esc(slideRef(it.ref)) + "</p>" : "");
       }
       feedback =
         '<section class="feedback paper white tilt-r" aria-live="polite">' +
@@ -643,6 +667,7 @@
             '<span class="mono">Question ' + pad(n) + " / " + pad(total) + "</span></div>" +
           '<p class="ask c-' + wk.color + '">' + ASK[q.type] + kindTag + "</p>" +
           '<h2 class="prompt' + (promptLong ? " long" : "") + '" id="qprompt" tabindex="-1">' + esc(q.prompt) + "</h2>" +
+          (q.promptGloss ? '<p class="prompt-gloss"><span class="label">What this is</span>' + esc(q.promptGloss) + "</p>" : "") +
           '<ol class="options' + (q.options.length === 2 ? " two" : "") + '">' + opts + "</ol>" +
         "</section>" + side +
       "</div>";
