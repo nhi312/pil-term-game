@@ -370,3 +370,16 @@ button{font:inherit; color:inherit}
   .feedback{animation:none}
   .flipcard{transition:none}
 }
+
+/* ---------- Flip cards: 5-question check ---------- */
+.qcard.check{min-height:0; padding-bottom:34px}
+.qcard.check .sticky{top:-18px; right:24px; left:auto; transform:rotate(7deg)}
+.check-dots{display:flex; gap:7px; margin:-8px 0 20px}
+.check-dots i{width:14px; height:14px; border-radius:50%; border:1.5px solid #b9b3a5; display:block}
+.check-dots i.ok{background:var(--green); border-color:var(--green)}
+.check-dots i.no{background:var(--red); border-color:var(--red)}
+.check-dots i.now{border-color:var(--ink); border-width:2px}
+.check-foot{margin-top:26px; display:flex; flex-direction:column; align-items:flex-start; gap:10px}
+.check-foot .eli{max-width:520px; margin:4px 0 8px}
+.check-foot .swap{font-size:14px; line-height:1.45; margin:0; padding:6px 10px; background:#fdecea; border-left:3px solid var(--red)}
+.check-msg{font-size:26px; line-height:1.1; margin:0}

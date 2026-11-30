@@ -142,12 +142,12 @@
     cands.sort(function (a, b) { return Math.abs(a.length - correct.length) - Math.abs(b.length - correct.length); });
     return cands.slice(0, n);
   }
-  function makeQuestion(it) {
+  function makeQuestion(it, forced) {
     if (it.kind === "q") {
       var opts0 = it.k === "tf" ? it.o.slice() : shuffle(it.o);
       return { item: it, type: it.k, prompt: it.q, options: opts0, answer: opts0.indexOf(it.o[it.a]) };
     }
-    var type = pickType(it), opts, correct;
+    var type = forced || pickType(it), opts, correct;
     if (type === "ttf") {
       // Half the time show the right meaning, half the time a meaning that belongs to another term.
       var swap = Math.random() < 0.5 ? poolFor(it).filter(function (o) { return low(o.m) !== low(it.m); })[0] : null;
@@ -402,6 +402,95 @@
     flip.flipped = false; renderFlip();
   }
 
+  /* "Got it" has to be earned: 5 questions on this term, all right.
+     Only forms where the term is given and you pick what it means (asking "which term?" would give it away). */
+  var CHECK_N = 5;
+  var CHECK_FORMS = ["t2m", "t2e", "t2x", "ttf", "pair"];
+  function startCheck() {
+    var it = flip.deck[flip.i];
+    if (!it) return;
+    if (known[it.id]) return markCard(true); // already proven earlier
+    var forms = shuffle(CHECK_FORMS.filter(function (t) { return valid(t, it); }));
+    var pad_ = ["ttf", "pair", "t2m"], k = 0;
+    while (forms.length < CHECK_N) forms.push(pad_[k++ % pad_.length]);
+    flip.check = { it: it, qs: forms.slice(0, CHECK_N).map(function (t) { return makeQuestion(it, t); }), i: 0, picked: null, done: null };
+    renderFlip();
+  }
+  function checkAnswer(idx) {
+    var c = flip.check;
+    if (!c || c.picked !== null || idx >= c.qs[c.i].options.length) return;
+    c.picked = idx;
+    if (idx !== c.qs[c.i].answer) {
+      c.done = "fail";
+      delete known[c.it.id]; store.set("known", known);
+      var r = stats.miss[c.it.id] || { m: 0, s: 0, at: 0 };
+      r.m++; r.s = 0; r.at = Date.now(); stats.miss[c.it.id] = r; store.set("stats", stats);
+    } else if (c.i === c.qs.length - 1) {
+      c.done = "pass";
+      known[c.it.id] = 1; store.set("known", known);
+    }
+    renderFlip();
+  }
+  function checkNext() {
+    var c = flip.check;
+    if (!c || c.picked === null) return;
+    if (c.done === "pass") {
+      flip.check = null;
+      if (flip.hideKnown) flip.deck.splice(flip.i, 1); else flip.i++;
+      flip.flipped = false; return renderFlip();
+    }
+    if (c.done === "fail") { flip.check = null; flip.flipped = true; return renderFlip(); } // back to the card, answer side up
+    c.i++; c.picked = null; renderFlip();
+  }
+  function cancelCheck() { if (flip.check && !flip.check.done) { flip.check = null; renderFlip(); } }
+
+  function renderCheck() {
+    var c = flip.check, q = c.qs[c.i], it = c.it, wk = weekMeta(it.w), answered = c.picked !== null, ok = answered && c.picked === q.answer;
+    var promptLong = !(q.type === "t2m" || q.type === "t2e" || q.type === "t2x");
+    var dots = c.qs.map(function (_, i) {
+      var cls = i < c.i || (i === c.i && ok) ? "ok" : (i === c.i && answered ? "no" : (i === c.i ? "now" : ""));
+      return '<i class="' + cls + '"></i>';
+    }).join("");
+    var opts = q.options.map(function (o, i) {
+      var cls = "opt", extra = "", mark = "";
+      if (answered) {
+        if (i === q.answer) mark = SVG.circle("#1b1b1b") + '<span class="tag c-green">' + (ok ? "yes!" : "this one") + "</span>";
+        else if (i === c.picked) { mark = SVG.strike; cls += " dim"; }
+        else cls += " dim";
+        extra = " disabled";
+      }
+      return '<li><button class="' + cls + '" data-check-opt="' + i + '"' + extra + ' aria-label="Option ' + (i + 1) + ": " + esc(o) + '">' +
+        '<span class="n c-' + OPT_COLORS[i] + '">' + pad(i + 1) + '</span><span class="txt">' + esc(o) + mark + "</span></button></li>";
+    }).join("");
+    var foot;
+    if (!answered) {
+      foot = '<button class="ghost small" data-check-cancel>Not now, back to the card</button>';
+    } else if (c.done === "pass") {
+      foot = '<p class="check-msg hand c-green">5 out of 5! Marked “got it” ✓</p>' +
+        '<button class="next got" data-check-next>Next card' + SVG.arrow + "</button>";
+    } else if (c.done === "fail") {
+      foot = '<p class="check-msg hand c-red">Not yet. It stays in Still learning and goes on your Often wrong list.</p>' +
+        (q.swappedFrom ? '<p class="swap">The meaning shown belongs to <b>' + esc(q.swappedFrom.t) + "</b>.</p>" : "") +
+        '<div class="eli">' + SVG.heart + '<span class="label">Like I\'m 5</span><p>' + esc(it.e) + "</p></div>" +
+        '<button class="next" data-check-next>Back to the card' + SVG.arrow + "</button>";
+    } else {
+      var left = c.qs.length - c.i - 1;
+      foot = '<p class="check-msg hand c-green">Right! ' + left + " to go</p>" +
+        '<button class="next" data-check-next>Next question' + SVG.arrow + "</button>";
+    }
+    return '<section class="qcard check paper white holes tilt-l" aria-labelledby="cprompt">' +
+        '<div class="sticky pink"><span class="small">prove it!</span></div>' +
+        '<div class="meta-row"><span class="mono"><b>Got it?</b> Get all ' + c.qs.length + " right</span>" +
+          '<span class="mono">Question ' + pad(c.i + 1) + " / " + pad(c.qs.length) + "</span></div>" +
+        '<div class="check-dots" aria-hidden="true">' + dots + "</div>" +
+        '<p class="ask c-' + wk.color + '">' + ASK[q.type] + '<span class="kind">' + esc(FORM_LABEL[q.type]) + "</span></p>" +
+        '<h2 class="prompt' + (promptLong ? " long" : "") + '" id="cprompt" tabindex="-1">' + esc(q.prompt) + "</h2>" +
+        '<ol class="options' + (q.options.length === 2 ? " two" : "") + '">' + opts + "</ol>" +
+        '<div class="check-foot" aria-live="polite">' + foot + "</div>" +
+      "</section>" +
+      '<p class="hint">Keys: <kbd>1</kbd>–<kbd>' + q.options.length + "</kbd> to answer, <kbd>Enter</kbd> for next, <kbd>Esc</kbd> back to the card.</p>";
+  }
+
   function renderFlip() {
     var pool = flipPool(flip.key), kn = knownIn(pool), left = pool.length - kn;
     document.title = "Flip cards · PIL Term Game";
@@ -414,7 +503,9 @@
       '<button class="chip" data-flip-opt="hideKnown" aria-pressed="' + flip.hideKnown + '">Hide the ones I know</button>';
 
     var it = flip.deck[flip.i], body;
-    if (!it) {
+    if (flip.check) {
+      body = renderCheck();
+    } else if (!it) {
       var allKnown = flip.hideKnown && left === 0;
       body =
         '<section class="flip-done paper white tilt-l">' +
@@ -450,10 +541,10 @@
         '<div class="flip-ctrl">' +
           '<button class="round prev" data-flip-nav="-1" aria-label="Previous card"' + (flip.i === 0 ? " disabled" : "") + ">" + SVG.arrow + "</button>" +
           '<button class="ghost light" data-flip-mark="0">Still learning</button>' +
-          '<button class="next got" data-flip-mark="1">Got it</button>' +
+          '<button class="next got" data-flip-mark="1" title="Answer 5 quick questions to confirm">Got it</button>' +
           '<button class="round" data-flip-nav="1" aria-label="' + (last ? "Finish deck" : "Next card") + '">' + SVG.arrow + "</button>" +
         "</div>" +
-        '<p class="hint">Keys: <kbd>Space</kbd> flip, <kbd>←</kbd> <kbd>→</kbd> move, <kbd>1</kbd> still learning, <kbd>2</kbd> got it, <kbd>Esc</kbd> back to the desk. On a phone, swipe left or right.</p>';
+        '<p class="hint">Keys: <kbd>Space</kbd> flip, <kbd>←</kbd> <kbd>→</kbd> move, <kbd>1</kbd> still learning, <kbd>2</kbd> got it (then 5 quick questions to confirm), <kbd>Esc</kbd> back to the desk. On a phone, swipe left or right.</p>';
     }
 
     app.innerHTML =
@@ -464,8 +555,12 @@
           '<div class="setting"><h3>Options</h3><div class="chips">' + optChips + "</div></div>" +
         "</section>" + body +
       "</div>";
-    var c = app.querySelector("[data-flip]") || app.querySelector("[data-flip-again]");
+    var c = app.querySelector("[data-check-next]") || app.querySelector("#cprompt") || app.querySelector("[data-flip]") || app.querySelector("[data-flip-again]");
     if (c) c.focus({ preventScroll: true });
+    if (flip.check) {
+      var target = flip.check.picked !== null ? app.querySelector(".check-foot") : app.querySelector(".check");
+      if (target) target.scrollIntoView({ block: "nearest" });
+    }
   }
 
   function renderQuiz() {
@@ -629,9 +724,13 @@
     if (!b) return;
     if (b.dataset.flipOpen) return openFlip(b.dataset.flipOpen);
     if (flip) {
+      if (b.dataset.flipWeek || b.dataset.flipOpt) flip.check = null;
       if (b.dataset.flipWeek) { flip.key = b.dataset.flipWeek; buildFlipDeck(); return renderFlip(); }
       if (b.dataset.flipNav) return navFlip(+b.dataset.flipNav);
-      if (b.dataset.flipMark) return markCard(b.dataset.flipMark === "1");
+      if (b.dataset.flipMark) return b.dataset.flipMark === "1" ? startCheck() : markCard(false);
+      if (b.dataset.checkOpt != null) return checkAnswer(+b.dataset.checkOpt);
+      if (b.hasAttribute("data-check-next")) return checkNext();
+      if (b.hasAttribute("data-check-cancel")) return cancelCheck();
       if (b.dataset.flipOpt) {
         flip[b.dataset.flipOpt] = !flip[b.dataset.flipOpt];
         store.set("flipPrefs", { shuffled: flip.shuffled, hideKnown: flip.hideKnown });
@@ -667,6 +766,16 @@
     }
   });
   document.addEventListener("keydown", function (e) {
+    if (flip && flip.check && !game && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      var ck = flip.check;
+      if (e.key === "Escape") return cancelCheck();
+      if (ck.picked === null && /^[1-4]$/.test(e.key)) { e.preventDefault(); return checkAnswer(+e.key - 1); }
+      if (ck.picked !== null && (e.key === "Enter" || e.key === "ArrowRight")) {
+        if (document.activeElement && document.activeElement.matches("[data-check-next]") && e.key === "Enter") return;
+        e.preventDefault(); return checkNext();
+      }
+      return;
+    }
     if (flip && !game && !e.metaKey && !e.ctrlKey && !e.altKey) {
       var onBtn = document.activeElement && document.activeElement.tagName === "BUTTON";
       if (e.key === "Escape") return renderHome();
@@ -674,7 +783,7 @@
       if (e.key === "ArrowRight") { e.preventDefault(); return navFlip(1); }
       if (e.key === "ArrowLeft") { e.preventDefault(); return navFlip(-1); }
       if (e.key === "1") return markCard(false);
-      if (e.key === "2") return markCard(true);
+      if (e.key === "2") return startCheck();
       return;
     }
     if (!game || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -689,7 +798,7 @@
 
   var touchX = null, touchY = null;
   app.addEventListener("touchstart", function (e) {
-    if (!flip || !e.target.closest("[data-flip]")) { touchX = null; return; }
+    if (!flip || flip.check || !e.target.closest("[data-flip]")) { touchX = null; return; }
     touchX = e.touches[0].clientX; touchY = e.touches[0].clientY;
   }, { passive: true });
   app.addEventListener("touchend", function (e) {
