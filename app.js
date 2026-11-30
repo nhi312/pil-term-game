@@ -194,6 +194,7 @@
   /* ---------- Game state ---------- */
   var game = null;
   function startGame(deck, label, key, origKey, fullLength) {
+    flip = null;
     if (!fullLength && settings.len !== "all") deck = deck.slice(0, settings.len);
     game = { label: label, key: key, origKey: origKey !== undefined ? origKey : key, deck: deck, i: 0, q: null, picked: null, results: [], streak: 0, best: 0, score: 0, added: 0, cleared: 0 };
     nextQuestion();
@@ -237,7 +238,7 @@
   }
 
   function renderHome() {
-    game = null;
+    game = null; flip = null;
     document.title = "PIL Term Game";
     var acc = stats.answered ? Math.round(100 * stats.correct / stats.answered) + "%" : "–";
     var today = new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
@@ -265,6 +266,15 @@
           : '<p class="empty hand">Nothing yet. Every question you miss lands here, and leaves once you get it right twice in a row.</p>') +
       "</section>";
 
+    var flipCard =
+      '<section class="flipcard-home paper white tilt-l" aria-labelledby="flip-title">' +
+        '<h2 class="light-title" id="flip-title">Flip cards</h2>' +
+        '<p class="lede">Term on the front. Flip it for the like-I\'m-5 version, the official meaning and the slide it came from.</p>' +
+        '<div class="chips"><button class="chip" data-flip-open="all">All ' + ALL_TERMS.length + "</button>" +
+          WEEKS.map(function (wk) { return '<button class="chip" data-flip-open="' + wk.w + '">W' + pad(wk.w) + "</button>"; }).join("") + "</div>" +
+        (knownIn(ALL_TERMS) ? '<p class="known-n">' + knownIn(ALL_TERMS) + " of " + ALL_TERMS.length + " marked “got it”</p>" : "") +
+      "</section>";
+
     app.innerHTML =
       '<div class="home">' +
         '<section class="brief paper white holes tilt-l" aria-labelledby="title">' +
@@ -276,6 +286,7 @@
 
         '<div class="side">' +
           wrongCard +
+          flipCard +
           '<section class="portfolio paper tab tilt-l" aria-labelledby="mixed-title">' +
             '<div class="sticky pink"><span class="small">all weeks!</span></div>' +
             '<h2 class="light-title" id="mixed-title">Mixed deck</h2>' +
@@ -309,12 +320,12 @@
             chip("len", 10, "10 questions") + chip("len", 20, "20 questions") + chip("len", "all", "Whole week") +
           "</div></div>" +
         "</section>" +
-        '<p class="footer-note">Progress and your Often wrong list are saved in this browser only.</p>' +
+        '<p class="footer-note">Progress, your Often wrong list and your Got it cards are saved in this browser only.</p>' +
       "</div>";
   }
 
   function renderWrong() {
-    game = null;
+    game = null; flip = null;
     document.title = "Often wrong · PIL Term Game";
     var all = oftenWrong();
     var weekChips = WEEKS.map(function (wk) {
@@ -348,6 +359,113 @@
         "</section>" +
       "</div>";
     window.scrollTo({ top: 0 });
+  }
+
+  /* ---------- Flip cards ---------- */
+  // Front: the term. Back: like-I'm-5 first, then the official meaning and the slide example.
+  var known = store.get("known", {});
+  var flip = null;
+  function flipPool(key) { return key === "all" ? ALL_TERMS : (TERMS[+key] || []); }
+  function knownIn(pool) { return pool.filter(function (t) { return known[t.id]; }).length; }
+  function buildFlipDeck() {
+    var pool = flipPool(flip.key);
+    if (flip.hideKnown) pool = pool.filter(function (t) { return !known[t.id]; });
+    flip.deck = flip.shuffled ? shuffle(pool) : pool.slice();
+    flip.i = 0; flip.flipped = false;
+  }
+  function openFlip(key) {
+    game = null;
+    var prefs = store.get("flipPrefs", {});
+    flip = { key: String(key), shuffled: !!prefs.shuffled, hideKnown: !!prefs.hideKnown };
+    buildFlipDeck(); renderFlip();
+  }
+  function toggleFlip() {
+    var c = app.querySelector("[data-flip]");
+    if (!c) return;
+    flip.flipped = !flip.flipped;
+    c.classList.toggle("is-flipped", flip.flipped);
+    c.setAttribute("aria-pressed", String(flip.flipped));
+    c.querySelector(".fc-front").setAttribute("aria-hidden", String(flip.flipped));
+    c.querySelector(".fc-back").setAttribute("aria-hidden", String(!flip.flipped));
+  }
+  function navFlip(d) {
+    var n = flip.i + d;
+    if (n < 0 || n > flip.deck.length) return;
+    flip.i = n; flip.flipped = false; renderFlip();
+  }
+  function markCard(ok) {
+    var it = flip.deck[flip.i];
+    if (!it) return;
+    if (ok) known[it.id] = 1; else delete known[it.id];
+    store.set("known", known);
+    if (ok && flip.hideKnown) flip.deck.splice(flip.i, 1); else flip.i++;
+    flip.flipped = false; renderFlip();
+  }
+
+  function renderFlip() {
+    var pool = flipPool(flip.key), kn = knownIn(pool), left = pool.length - kn;
+    document.title = "Flip cards · PIL Term Game";
+    var weekChips = '<button class="chip" data-flip-week="all" aria-pressed="' + (flip.key === "all") + '">All weeks</button>' +
+      WEEKS.map(function (wk) {
+        return '<button class="chip" data-flip-week="' + wk.w + '" aria-pressed="' + (flip.key === String(wk.w)) + '">Week ' + pad(wk.w) + "</button>";
+      }).join("");
+    var optChips =
+      '<button class="chip" data-flip-opt="shuffled" aria-pressed="' + flip.shuffled + '">Shuffle</button>' +
+      '<button class="chip" data-flip-opt="hideKnown" aria-pressed="' + flip.hideKnown + '">Hide the ones I know</button>';
+
+    var it = flip.deck[flip.i], body;
+    if (!it) {
+      var allKnown = flip.hideKnown && left === 0;
+      body =
+        '<section class="flip-done paper white tilt-l">' +
+          '<p class="hand">' + (allKnown ? "You know all " + pool.length + " cards here!" : "That's the end of the deck.") + "</p>" +
+          '<p class="mono">' + kn + " of " + pool.length + " marked “got it”</p>" +
+          '<div class="actions">' +
+            (allKnown ? "" : '<button class="next" data-flip-again>Go again' + SVG.arrow + "</button>") +
+            (!flip.hideKnown && left && kn ? '<button class="ghost" data-flip-opt="hideKnown">Just the ' + left + " still learning</button>" : "") +
+            (flip.hideKnown ? '<button class="ghost" data-flip-opt="hideKnown">Show all cards</button>' : "") +
+            (kn ? '<button class="ghost" data-flip-reset>Forget what I know</button>' : "") +
+          "</div>" +
+        "</section>";
+    } else {
+      var wk = weekMeta(it.w), isKnown = !!known[it.id], last = flip.i === flip.deck.length - 1;
+      body =
+        '<div class="flipwrap tilt-l">' +
+          '<div class="flipcard' + (flip.flipped ? " is-flipped" : "") + '" data-flip role="button" tabindex="0" aria-pressed="' + flip.flipped + '" aria-label="Flip card: ' + esc(it.t) + '">' +
+            '<div class="face fc-front paper white holes" aria-hidden="' + flip.flipped + '">' +
+              '<div class="sticky' + (isKnown ? " green" : "") + '"><span class="small">' + (isKnown ? "got it ✓" : "Week " + pad(it.w)) + "</span></div>" +
+              '<span class="mono fc-meta">' + pad(flip.i + 1) + " / " + pad(flip.deck.length) + "</span>" +
+              '<h2 class="fc-term">' + esc(it.t) + "</h2>" + SVG.squig(wk.color) +
+              '<p class="fc-hint hand">tap to flip</p>' +
+            "</div>" +
+            '<div class="face fc-back paper white" aria-hidden="' + !flip.flipped + '">' +
+              '<p class="mono fc-meta"><b>Week ' + pad(it.w) + "</b> · " + esc(wk.name) + "</p>" +
+              '<p class="fc-small">' + esc(it.t) + "</p>" +
+              '<div class="eli fc-eli">' + SVG.heart + '<span class="label">Like I\'m 5</span><p>' + esc(it.e) + "</p></div>" +
+              '<span class="label">Official meaning</span><p class="def">' + esc(it.m) + "</p>" +
+              '<span class="label">From the slides</span><p class="ex">' + esc(it.x) + "</p>" +
+            "</div>" +
+          "</div>" +
+        "</div>" +
+        '<div class="flip-ctrl">' +
+          '<button class="round prev" data-flip-nav="-1" aria-label="Previous card"' + (flip.i === 0 ? " disabled" : "") + ">" + SVG.arrow + "</button>" +
+          '<button class="ghost light" data-flip-mark="0">Still learning</button>' +
+          '<button class="next got" data-flip-mark="1">Got it</button>' +
+          '<button class="round" data-flip-nav="1" aria-label="' + (last ? "Finish deck" : "Next card") + '">' + SVG.arrow + "</button>" +
+        "</div>" +
+        '<p class="hint">Keys: <kbd>Space</kbd> flip, <kbd>←</kbd> <kbd>→</kbd> move, <kbd>1</kbd> still learning, <kbd>2</kbd> got it, <kbd>Esc</kbd> back to the desk. On a phone, swipe left or right.</p>';
+    }
+
+    app.innerHTML =
+      '<div class="flippage">' +
+        '<div class="topbar"><button class="back" data-home>' + SVG.backArrow + 'desk</button><span class="fc-count">' + kn + " / " + pool.length + " got it</span></div>" +
+        '<section class="flip-bar paper" aria-label="Flip card settings">' +
+          '<div class="setting"><h3>Deck</h3><div class="chips">' + weekChips + "</div></div>" +
+          '<div class="setting"><h3>Options</h3><div class="chips">' + optChips + "</div></div>" +
+        "</section>" + body +
+      "</div>";
+    var c = app.querySelector("[data-flip]") || app.querySelector("[data-flip-again]");
+    if (c) c.focus({ preventScroll: true });
   }
 
   function renderQuiz() {
@@ -506,8 +624,27 @@
     startGame(shuffle(items), week == null ? "Often wrong" : "Often wrong · Week " + pad(week), null, "wrong", true);
   }
   app.addEventListener("click", function (e) {
+    if (flip && e.target.closest("[data-flip]")) return toggleFlip();
     var b = e.target.closest("button");
     if (!b) return;
+    if (b.dataset.flipOpen) return openFlip(b.dataset.flipOpen);
+    if (flip) {
+      if (b.dataset.flipWeek) { flip.key = b.dataset.flipWeek; buildFlipDeck(); return renderFlip(); }
+      if (b.dataset.flipNav) return navFlip(+b.dataset.flipNav);
+      if (b.dataset.flipMark) return markCard(b.dataset.flipMark === "1");
+      if (b.dataset.flipOpt) {
+        flip[b.dataset.flipOpt] = !flip[b.dataset.flipOpt];
+        store.set("flipPrefs", { shuffled: flip.shuffled, hideKnown: flip.hideKnown });
+        buildFlipDeck(); return renderFlip();
+      }
+      if (b.hasAttribute("data-flip-again")) { buildFlipDeck(); return renderFlip(); }
+      if (b.hasAttribute("data-flip-reset")) {
+        if (window.confirm("Forget which cards you marked “got it” in this deck?")) {
+          flipPool(flip.key).forEach(function (t) { delete known[t.id]; }); store.set("known", known);
+        }
+        buildFlipDeck(); return renderFlip();
+      }
+    }
     if (b.dataset.week) return playWeek(b.dataset.week);
     if (b.dataset.wrongPlay) return playWrong(b.dataset.wrongPlay);
     if (b.dataset.view === "wrong") return renderWrong();
@@ -530,6 +667,16 @@
     }
   });
   document.addEventListener("keydown", function (e) {
+    if (flip && !game && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      var onBtn = document.activeElement && document.activeElement.tagName === "BUTTON";
+      if (e.key === "Escape") return renderHome();
+      if ((e.key === " " || e.key === "Enter") && !onBtn) { e.preventDefault(); return toggleFlip(); }
+      if (e.key === "ArrowRight") { e.preventDefault(); return navFlip(1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); return navFlip(-1); }
+      if (e.key === "1") return markCard(false);
+      if (e.key === "2") return markCard(true);
+      return;
+    }
     if (!game || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === "Escape") return renderHome();
     if (!game.q || game.i >= game.deck.length) return;
@@ -538,6 +685,18 @@
       if (document.activeElement && document.activeElement.matches("[data-next]") && e.key === "Enter") return;
       e.preventDefault(); advance();
     }
+  });
+
+  var touchX = null, touchY = null;
+  app.addEventListener("touchstart", function (e) {
+    if (!flip || !e.target.closest("[data-flip]")) { touchX = null; return; }
+    touchX = e.touches[0].clientX; touchY = e.touches[0].clientY;
+  }, { passive: true });
+  app.addEventListener("touchend", function (e) {
+    if (touchX == null || !flip) return;
+    var dx = e.changedTouches[0].clientX - touchX, dy = e.changedTouches[0].clientY - touchY;
+    touchX = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { e.preventDefault(); navFlip(dx < 0 ? 1 : -1); }
   });
 
   renderHome();
