@@ -20,7 +20,7 @@ A multiple-choice game for learning Public International Law, one week at a time
 - After every answer you get the answer, the reason, a like-I'm-5 note and the slide reference.
 - Keyboard: `1`–`4` to answer, `Enter` for next, `Esc` back to the start.
 
-Progress, the Often wrong list and your Got it cards are saved in your browser only.
+Progress, the Often wrong list and your Got it cards are saved only in the browser on the device you use. There are no accounts or server, so other devices and other people start from zero and never see your progress. **Reset my progress** (in the progress card on the home page) wipes it on the current device.
 
 ## Files
 

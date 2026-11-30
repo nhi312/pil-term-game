@@ -383,3 +383,6 @@ button{font:inherit; color:inherit}
 .check-foot .eli{max-width:520px; margin:4px 0 8px}
 .check-foot .swap{font-size:14px; line-height:1.45; margin:0; padding:6px 10px; background:#fdecea; border-left:3px solid var(--red)}
 .check-msg{font-size:26px; line-height:1.1; margin:0}
+
+/* ---------- Progress: privacy note + reset ---------- */
+.email .privacy{font-size:12.5px; line-height:1.45; color:var(--ink-soft); margin:12px 0 10px; padding-top:10px; border-top:1px solid var(--rule)}

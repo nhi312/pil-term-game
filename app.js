@@ -302,6 +302,9 @@
             '<div class="stat"><span>Questions answered</span><b>' + stats.answered + "</b></div>" +
             '<div class="stat"><span>Accuracy</span><b>' + acc + "</b></div>" +
             '<div class="stat"><span>Best streak</span><b>' + (stats.bestStreak || 0) + "</b></div>" +
+            '<div class="stat"><span>Flip cards got it</span><b>' + knownIn(ALL_TERMS) + "</b></div>" +
+            '<p class="privacy">Saved only on this device. Nobody else sees it, and other devices start from zero.</p>' +
+            (hasProgress() ? '<button class="ghost small" data-reset-all>Reset my progress</button>' : "") +
           "</section>" +
           '<aside class="doodle-card tilt-xl">' +
             '<span class="mono" style="color:#9d988d">PIL · Weeks 1–10</span>' +
@@ -320,7 +323,7 @@
             chip("len", 10, "10 questions") + chip("len", 20, "20 questions") + chip("len", "all", "Whole week") +
           "</div></div>" +
         "</section>" +
-        '<p class="footer-note">Progress, your Often wrong list and your Got it cards are saved in this browser only.</p>' +
+        '<p class="footer-note">Progress, your Often wrong list and your Got it cards are saved in this browser on this device only. There are no accounts, so nothing is shared between devices or people.</p>' +
       "</div>";
   }
 
@@ -366,6 +369,9 @@
   var known = store.get("known", {});
   var flip = null;
   function flipPool(key) { return key === "all" ? ALL_TERMS : (TERMS[+key] || []); }
+  function hasProgress() {
+    return stats.answered > 0 || Object.keys(stats.miss).length > 0 || Object.keys(stats.best).length > 0 || Object.keys(known).length > 0;
+  }
   function knownIn(pool) { return pool.filter(function (t) { return known[t.id]; }).length; }
   function buildFlipDeck() {
     var pool = flipPool(flip.key);
@@ -754,6 +760,15 @@
     if (b.dataset.opt != null) return answer(+b.dataset.opt);
     if (b.hasAttribute("data-next")) return advance();
     if (b.hasAttribute("data-home")) return renderHome();
+    if (b.hasAttribute("data-reset-all")) {
+      if (window.confirm("Reset all your progress on this device? Scores, Often wrong and Got it cards will be wiped. This can't be undone.")) {
+        stats.answered = 0; stats.correct = 0; stats.bestStreak = 0; stats.best = {}; stats.miss = {};
+        store.set("stats", stats);
+        Object.keys(known).forEach(function (k) { delete known[k]; });
+        store.set("known", known);
+      }
+      return renderHome();
+    }
     if (b.hasAttribute("data-clear-wrong")) {
       if (window.confirm("Clear your Often wrong list? Your scores stay.")) { stats.miss = {}; store.set("stats", stats); }
       return renderWrong();
