@@ -233,6 +233,14 @@ button{font:inherit; color:inherit}
 .review li span{display:block; font-size:14px; line-height:1.45; color:#3b3934}
 .review li em{display:block; font-family:var(--hand); font-style:normal; font-size:20px; color:#b0457a; margin-top:3px}
 
+/* ---------- Article drill card ---------- */
+.artcard{padding:20px 22px 22px; border-top:8px solid var(--blue)}
+.artcard .lede{font-size:14px; color:var(--ink-soft); line-height:1.5; margin:6px 0 12px}
+.art-tabs{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 16px}
+.art-tabs span{font-weight:600; font-size:13px; padding:5px 9px; border-radius:4px 10px 4px 4px; color:#fff}
+.art-tabs .c0,.art-tabs .c1,.art-tabs .c2,.art-tabs .c3{background:var(--blue)}
+.art-tabs .c4{background:var(--green)} .art-tabs .c5{background:var(--orange)} .art-tabs .c6{background:var(--red)}
+
 /* ---------- Often wrong ---------- */
 .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
 .week-item .fix{font-family:var(--hand); font-size:18px; font-weight:700; color:var(--red); margin-left:6px}

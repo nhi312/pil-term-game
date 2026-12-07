@@ -19,7 +19,7 @@
       INDEX[it.id] = it; return it;
     });
     QS[wk.w] = ((window.PIL_QUESTIONS || {})[wk.w] || []).map(function (r, i) {
-      var it = { kind: "q", id: "q-" + wk.w + "-" + i, w: wk.w, k: r.k, q: r.q, o: r.o, a: r.a, why: r.why, eli: r.eli, ref: r.ref };
+      var it = { kind: "q", id: "q-" + wk.w + "-" + i, w: wk.w, k: r.k, q: r.q, o: r.o, a: r.a, why: r.why, eli: r.eli, ref: r.ref, art: !!r.art };
       INDEX[it.id] = it; return it;
     });
   });
@@ -27,6 +27,14 @@
   var ALL_QS = [].concat.apply([], WEEKS.map(function (wk) { return QS[wk.w]; }));
   var GLOSS = {}; // example text -> plain explanation of what that example is
   ALL_TERMS.forEach(function (t) { if (t.xe && !GLOSS[t.x.toLowerCase()]) GLOSS[t.x.toLowerCase()] = t.xe; });
+  // Articles: label (t), what it's about (m), what it says (s), like I'm 5 (e), slide example (x), slides (ref).
+  var ARTS = (window.PIL_ARTICLES || []).map(function (r, i) {
+    var weeks = (r.w.match(/W(\d+)/g) || []).map(function (x) { return +x.slice(1); });
+    var it = { kind: "art", id: "a-" + i, g: r.g, weeks: weeks, w: weeks[0] || 8, t: r.l, m: r.ti, s: r.s, e: r.e, x: r.x, ref: r.w, note: r.note, key: !!r.k };
+    INDEX[it.id] = it; return it;
+  });
+  function artsFor(w) { return ARTS.filter(function (a) { return a.weeks.indexOf(w) !== -1; }); }
+  var ART_QS = ALL_QS.filter(function (q) { return q.art; });
 
   /* ---------- Storage (optional; game works without it) ---------- */
   var store = {
@@ -48,7 +56,7 @@
   function low(s) { return String(s).toLowerCase(); }
   function weekMeta(w) { for (var i = 0; i < WEEKS.length; i++) if (WEEKS[i].w === w) return WEEKS[i]; return null; }
   function short(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s; }
-  function itemLabel(it) { return it.kind === "term" ? it.t : it.q; }
+  function itemLabel(it) { return it.kind === "q" ? it.q : it.t; }
   function correctText(it) { return it.kind === "term" ? it.m : it.o[it.a]; }
 
   /* ---------- Often wrong ---------- */
@@ -146,7 +154,45 @@
     cands.sort(function (a, b) { return Math.abs(a.length - correct.length) - Math.abs(b.length - correct.length); });
     return cands.slice(0, n);
   }
+  var ART_FORMS = ["a2m", "m2a", "s2a", "e2a", "x2a", "attf", "apair"];
+  var ART_LABEL = { a2m: "article → what it's about", m2a: "topic → article", s2a: "what it says → article", e2a: "like I'm 5 → article", x2a: "example → article", attf: "true / false", apair: "matching pair" };
+  ASK.a2m = "What is this article about?"; ASK.m2a = "Which article is this about?"; ASK.s2a = "Which article says this?";
+  ASK.e2a = "Explained like I'm 5. Which article is it?"; ASK.x2a = "Slide example. Which article applies?"; ASK.attf = "True or false?"; ASK.apair = "Only one pair is matched correctly. Which?";
+  function numOf(label) { var m = label.match(/(Art(?:s)?\. [^ ]+|Chapter [VIX]+|Article \d+|Rules? [\d &]+|Preamble|Section \d)/); return m ? m[0] : label; }
+  function artValid(type, a) {
+    if (type === "x2a") return a.x.length > 6 && a.x.indexOf(numOf(a.t)) === -1;
+    if (type === "s2a") return a.s.indexOf(numOf(a.t)) === -1;
+    return true;
+  }
+  function artPool(a, keep) {
+    var same = shuffle(ARTS.filter(function (o) { return o.id !== a.id && o.g === a.g && (!keep || keep(o)); }));
+    var rest = shuffle(ARTS.filter(function (o) { return o.g !== a.g && (!keep || keep(o)); }));
+    return same.concat(rest);
+  }
+  function makeArtQuestion(a) {
+    var forms = ART_FORMS.filter(function (f) { return artValid(f, a); });
+    var type = forms[Math.floor(Math.random() * forms.length)], opts, correct;
+    if (type === "attf") {
+      var swap = Math.random() < 0.5 ? artPool(a)[0] : null;
+      return { item: a, type: type, prompt: a.t + " is about: " + (swap ? swap.m : a.m), options: ["True", "False"], answer: swap ? 1 : 0, swappedFrom: swap };
+    }
+    if (type === "apair") {
+      var o = artPool(a).slice(0, 4), wrong = [];
+      for (var i = 0; i < 3; i++) wrong.push(o[i].t + "  →  " + o[(i + 1) % 4].m);
+      correct = a.t + "  →  " + a.m;
+      opts = shuffle([correct].concat(wrong));
+      return { item: a, type: type, prompt: "Match each article with what it's about.", options: opts, answer: opts.indexOf(correct) };
+    }
+    var field = type === "a2m" ? "m" : "t";
+    var prompt = { a2m: a.t, m2a: a.m, s2a: a.s, e2a: a.e, x2a: a.x }[type];
+    correct = a[field];
+    var seen = {}; seen[correct] = 1; var cands = [];
+    artPool(a).forEach(function (o) { if (cands.length < 3 && !seen[o[field]]) { seen[o[field]] = 1; cands.push(o[field]); } });
+    opts = shuffle([correct].concat(cands));
+    return { item: a, type: type, prompt: prompt, options: opts, answer: opts.indexOf(correct) };
+  }
   function makeQuestion(it, forced) {
+    if (it.kind === "art") return makeArtQuestion(it);
     if (it.kind === "q") {
       var opts0 = it.k === "tf" ? it.o.slice() : shuffle(it.o);
       return { item: it, type: it.k, prompt: it.q, options: opts0, answer: opts0.indexOf(it.o[it.a]) };
@@ -209,9 +255,12 @@
   function deckFor(weeks) {
     var ts = [].concat.apply([], weeks.map(function (w) { return TERMS[w]; }));
     var qs = [].concat.apply([], weeks.map(function (w) { return QS[w]; }));
+    var as = [].concat.apply([], weeks.map(function (w) { return artsFor(w); }))
+      .filter(function (a, i, arr) { return arr.indexOf(a) === i; });
     if (settings.mode === "terms") return shuffle(ts);
     if (settings.mode === "apply") return shuffle(qs);
-    return weave(qs, ts);
+    if (settings.mode === "articles") return weave(qs.filter(function (q) { return q.art; }), as);
+    return weave(qs, ts.concat(as));
   }
 
   /* ---------- Game state ---------- */
@@ -273,7 +322,7 @@
       return '<li class="week-item"><button data-week="' + wk.w + '">' + bestHtml +
         '<span class="num c-' + wk.color + '">' + pad(wk.w) + "</span>" +
         '<span class="name c-' + wk.color + '">' + esc(wk.name) + "</span>" + SVG.squig(wk.color) +
-        '<span class="meta">' + TERMS[wk.w].length + " terms · " + QS[wk.w].length + " questions" +
+        '<span class="meta">' + TERMS[wk.w].length + " terms · " + QS[wk.w].length + " questions" + (artsFor(wk.w).length ? " · " + artsFor(wk.w).length + (artsFor(wk.w).length === 1 ? " article" : " articles") : "") +
         (fix ? ' <span class="fix">' + fix + " to fix</span>" : "") + "</span></button></li>";
     }).join("");
 
@@ -315,13 +364,19 @@
             '<h2 class="light-title" id="mixed-title">Mixed deck</h2>' +
             '<p class="lede">Every week shuffled together, for the final exam.</p>' +
             '<button class="mixed-btn" data-week="all" aria-label="Play the mixed deck">' +
-              '<div class="mixed-art"><div class="y"><svg aria-hidden="true"><rect width="100%" height="100%" fill="url(#maze)"/></svg><span class="label">Play all ' + (ALL_TERMS.length + ALL_QS.length) + "</span></div>" +
+              '<div class="mixed-art"><div class="y"><svg aria-hidden="true"><rect width="100%" height="100%" fill="url(#maze)"/></svg><span class="label">Play all ' + (ALL_TERMS.length + ALL_QS.length + ARTS.length) + "</span></div>" +
               '<div class="bl"><svg aria-hidden="true"><rect width="100%" height="100%" fill="url(#waves)"/></svg></div></div>' +
             "</button>" +
           "</section>" +
+          '<section class="artcard paper white tilt-r" aria-labelledby="art-title">' +
+            '<h2 class="light-title" id="art-title">Article drill</h2>' +
+            '<p class="lede">All ' + ARTS.length + ' articles from the slides, from UN Charter Art. 2(4) to Common Article 3, plus ' + ART_QS.length + ' "which article applies?" cases.</p>' +
+            '<div class="art-tabs" aria-hidden="true">' + ["2(4)", "51", "42", "25", "38(1)", "26", "CA 3"].map(function (x, i) { return '<span class="c' + i + '">' + x + "</span>"; }).join("") + "</div>" +
+            '<button class="next small" data-week="arts">Play the articles' + SVG.arrow + "</button>" +
+          "</section>" +
           '<section class="email paper white tilt-r" aria-label="Your progress">' +
             '<p class="mono"><b>From:</b> Term Game<br><b>To:</b> You<br><b>Subject:</b> Re: Your progress<br><b>Date:</b> ' + esc(today) + "</p><hr>" +
-            '<div class="stat"><span>Terms + questions</span><b>' + (ALL_TERMS.length + ALL_QS.length) + "</b></div>" +
+            '<div class="stat"><span>Terms + questions</span><b>' + (ALL_TERMS.length + ALL_QS.length + ARTS.length) + "</b></div>" +
             '<div class="stat"><span>Questions answered</span><b>' + stats.answered + "</b></div>" +
             '<div class="stat"><span>Accuracy</span><b>' + acc + "</b></div>" +
             '<div class="stat"><span>Best streak</span><b>' + (stats.bestStreak || 0) + "</b></div>" +
@@ -340,7 +395,7 @@
 
         '<section class="settings paper tilt-r" aria-label="Game settings">' +
           '<div class="setting"><h3>Question style</h3><div class="chips">' +
-            chip("mode", "mix", "Mix it up") + chip("mode", "apply", "Cases & scenarios") + chip("mode", "terms", "Terms, 8 forms") +
+            chip("mode", "mix", "Mix it up") + chip("mode", "apply", "Cases & scenarios") + chip("mode", "terms", "Terms, 8 forms") + chip("mode", "articles", "Articles") +
           "</div></div>" +
           '<div class="setting"><h3>Round length</h3><div class="chips">' +
             chip("len", 10, "10 questions") + chip("len", 20, "20 questions") + chip("len", "all", "Whole week") +
@@ -363,7 +418,9 @@
       if (!rows.length) return "";
       return '<h3 class="wk-h c-' + wk.color + '"><span>' + pad(wk.w) + "</span> " + esc(wk.name) + "</h3><ol>" + rows.map(function (r) {
         var it = r.item;
-        var body = it.kind === "term"
+        var body = it.kind === "art"
+          ? "<b>" + esc(it.t) + ": " + esc(it.m) + "</b><span>" + esc(it.s) + "</span><em>" + esc(it.e) + "</em>"
+          : it.kind === "term"
           ? "<b>" + esc(it.t) + "</b><span>" + esc(it.m) + "</span><em>" + esc(it.e) + "</em>"
           : "<b>" + esc(it.q) + '</b><span><strong>Answer:</strong> ' + esc(it.o[it.a]) + "</span><span class=\"why\">" + esc(it.why) + "</span>" + (it.eli ? "<em>" + esc(it.eli) + "</em>" : "");
         return "<li>" + '<div class="tl">' + tally(r.rec.m) + (r.rec.s ? '<span class="prog">' + r.rec.s + "/" + MASTER_AFTER + " right</span>" : "") + "</div><div>" + body + "</div></li>";
@@ -599,7 +656,7 @@
     document.title = "Question " + n + " of " + total + " · PIL Term Game";
     var answered = game.picked !== null;
     var ok = answered && game.picked === q.answer;
-    var promptLong = !(it.kind === "term" && (q.type === "t2m" || q.type === "t2e" || q.type === "t2x"));
+    var promptLong = !((it.kind === "term" && (q.type === "t2m" || q.type === "t2e" || q.type === "t2x")) || (it.kind === "art" && q.type === "a2m"));
 
     var dots = game.deck.map(function (_, i) {
       var cls = i < game.results.length ? (game.results[i].ok ? "ok" : "no") : (i === game.i ? "now" : "");
@@ -621,7 +678,17 @@
     var feedback = "";
     if (answered) {
       var body;
-      if (it.kind === "term") {
+      if (it.kind === "art") {
+        body =
+          '<p class="term">' + esc(it.t) + "</p>" +
+          (q.swappedFrom ? '<p class="swap">That description belongs to <b>' + esc(q.swappedFrom.t) + "</b>.</p>" : "") +
+          '<span class="label">What it is about</span><p class="def"><b>' + esc(it.m) + "</b></p>" +
+          '<span class="label">What it says</span><p class="def">' + esc(it.s) + "</p>" +
+          '<div class="eli">' + SVG.heart + '<span class="label">Like I\'m 5</span><p>' + esc(it.e) + "</p></div>" +
+          (it.x ? '<span class="label">Example</span><p class="ex">' + esc(it.x) + "</p>" : "") +
+          (it.note ? '<p class="swap">Check this: ' + esc(it.note) + "</p>" : "") +
+          '<span class="label">From the slides</span><p class="ex">' + esc(it.ref) + "</p>";
+      } else if (it.kind === "term") {
         body =
           '<p class="term">' + esc(it.t) + "</p>" +
           (q.swappedFrom ? '<p class="swap">The meaning shown belongs to <b>' + esc(q.swappedFrom.t) + "</b>.</p>" : "") +
@@ -656,7 +723,7 @@
         (answered ? "" : '<p class="hint">Keys: <kbd>1</kbd>–<kbd>' + q.options.length + "</kbd> to answer, <kbd>Enter</kbd> for next, <kbd>Esc</kbd> back to the desk.</p>") +
       "</div>";
 
-    var kindTag = it.kind === "q" ? '<span class="kind">' + esc(it.k === "tf" ? "true / false" : it.k === "not" ? "odd one out" : it.k) + "</span>" : '<span class="kind">term · ' + esc(FORM_LABEL[q.type] || "drill") + "</span>";
+    var kindTag = it.kind === "q" ? '<span class="kind">' + esc(it.k === "tf" ? "true / false" : it.k === "not" ? "odd one out" : it.k) + "</span>" : it.kind === "art" ? '<span class="kind">article · ' + esc(ART_LABEL[q.type]) + "</span>" : '<span class="kind">term · ' + esc(FORM_LABEL[q.type] || "drill") + "</span>";
 
     app.innerHTML =
       '<div class="quiz">' +
@@ -697,7 +764,9 @@
     var list = missed.length
       ? "<ol>" + missed.map(function (r) {
           var it = r.item;
-          return it.kind === "term"
+          return it.kind === "art"
+            ? "<li><b>" + esc(it.t) + ": " + esc(it.m) + "</b><span>" + esc(it.s) + "</span><em>" + esc(it.e) + "</em></li>"
+            : it.kind === "term"
             ? "<li><b>" + esc(it.t) + "</b><span>" + esc(it.m) + "</span><em>" + esc(it.e) + "</em></li>"
             : "<li><b>" + esc(it.q) + "</b><span><strong>Answer:</strong> " + esc(it.o[it.a]) + "</span><span>" + esc(it.why) + "</span>" + (it.eli ? "<em>" + esc(it.eli) + "</em>" : "") + "</li>";
         }).join("") + "</ol>"
@@ -739,6 +808,7 @@
   function playWeek(key) {
     if (key === "all") return startGame(deckFor(WEEKS.map(function (wk) { return wk.w; })), "Mixed deck", "all");
     if (key === "wrong") return playWrong("all");
+    if (key === "arts") return startGame(weave(ART_QS, ARTS), "Article drill", "arts");
     var w = +key, wk = weekMeta(w);
     startGame(deckFor([w]), "Week " + pad(w) + " · " + wk.name, w);
   }
