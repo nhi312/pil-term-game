@@ -233,6 +233,21 @@ button{font:inherit; color:inherit}
 .review li span{display:block; font-size:14px; line-height:1.45; color:#3b3934}
 .review li em{display:block; font-family:var(--hand); font-style:normal; font-size:20px; color:#b0457a; margin-top:3px}
 
+/* ---------- Case files ---------- */
+.filecard{padding:24px 22px 22px; background:#e9c98f; margin-top:6px}
+.filecard::before{content:""; position:absolute; left:0; top:-22px; width:150px; height:24px; background:#e9c98f; border-radius:4px 14px 0 0; clip-path:polygon(0 0,82% 0,100% 100%,0 100%)}
+.filecard .lede{font-size:14px; line-height:1.5; color:#3d3222; margin:6px 0 14px}
+.filecard .sticky{right:-12px; top:-26px; left:auto; transform:rotate(7deg)}
+.casefile{background:#efd9ae; border-radius:3px; padding:14px 16px 12px; margin:0 0 22px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.cf-title{font-family:var(--display); font-size:18px; line-height:1.15; margin:0 0 6px}
+.cf-facts{font-family:var(--mono); font-size:13.5px; line-height:1.6; margin:0 0 10px; color:#2a2418}
+.cf-steps{list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:6px}
+.cf-steps li{font-size:13px; font-weight:600; padding:3px 10px; border-radius:999px; border:1.5px solid #8a6d3b; color:#5c4826}
+.cf-steps li.now{background:#2a2418; color:#f6f3ea; border-color:#2a2418}
+.cf-steps li.ok{background:var(--green); border-color:var(--green); color:#fff}
+.cf-steps li.no{background:var(--red); border-color:var(--red); color:#fff}
+.casesum{font-family:var(--hand); font-weight:700; font-size:22px; line-height:1.15; margin:4px 0 14px}
+
 /* ---------- Article drill card ---------- */
 .artcard{padding:20px 22px 22px; border-top:8px solid var(--blue)}
 .artcard .lede{font-size:14px; color:var(--ink-soft); line-height:1.5; margin:6px 0 12px}

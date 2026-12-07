@@ -35,6 +35,12 @@
   });
   function artsFor(w) { return ARTS.filter(function (a) { return a.weeks.indexOf(w) !== -1; }); }
   var ART_QS = ALL_QS.filter(function (q) { return q.art; });
+  // Case files: a situation solved in linked steps (issue → rule → apply → conclude).
+  var FILES = (window.PIL_FILES || []).map(function (r, i) {
+    var it = { kind: "file", id: "f-" + i, weeks: r.w, w: r.w[r.w.length - 1], t: r.title, facts: r.facts, steps: r.steps };
+    INDEX[it.id] = it; return it;
+  });
+  function filesFor(w) { return FILES.filter(function (f) { return f.weeks.indexOf(w) !== -1; }); }
 
   /* ---------- Storage (optional; game works without it) ---------- */
   var store = {
@@ -193,6 +199,13 @@
   }
   function makeQuestion(it, forced) {
     if (it.kind === "art") return makeArtQuestion(it);
+    if (it.kind === "file") {
+      var fq = { item: it, type: "file", step: 0, picks: [], steps: it.steps.map(function (st) {
+        var o = shuffle(st.o); return { tag: st.tag, q: st.q, options: o, answer: o.indexOf(st.o[0]), why: st.why, ref: st.ref };
+      }) };
+      fq.options = fq.steps[0].options; fq.answer = fq.steps[0].answer; fq.prompt = fq.steps[0].q;
+      return fq;
+    }
     if (it.kind === "q") {
       var opts0 = it.k === "tf" ? it.o.slice() : shuffle(it.o);
       return { item: it, type: it.k, prompt: it.q, options: opts0, answer: opts0.indexOf(it.o[it.a]) };
@@ -259,8 +272,12 @@
       .filter(function (a, i, arr) { return arr.indexOf(a) === i; });
     if (settings.mode === "terms") return shuffle(ts);
     if (settings.mode === "apply") return shuffle(qs);
+    var fs = [].concat.apply([], weeks.map(function (w) { return filesFor(w); }))
+      .filter(function (f, i, arr) { return arr.indexOf(f) === i; });
     if (settings.mode === "articles") return weave(qs.filter(function (q) { return q.art; }), as);
-    return weave(qs, ts.concat(as));
+    if (settings.mode === "files") return shuffle(fs);
+    // case files go first in the queue of hand-written questions so short rounds still meet some
+    return weave(weave(fs, qs), ts.concat(as));
   }
 
   /* ---------- Game state ---------- */
@@ -294,6 +311,11 @@
     if (!game || game.picked !== null || idx >= game.q.options.length) return;
     game.picked = idx;
     var ok = idx === game.q.answer;
+    if (game.q.type === "file") {
+      game.q.picks.push(ok);
+      if (game.q.step < game.q.steps.length - 1) return renderQuiz(); // more steps to go
+      ok = game.q.picks.every(Boolean); // the case counts as right only if every step was right
+    }
     game.results.push({ item: game.q.item, ok: ok });
     if (ok) { game.score++; game.streak++; game.best = Math.max(game.best, game.streak); } else { game.streak = 0; }
     stats.answered++; if (ok) stats.correct++;
@@ -302,7 +324,17 @@
     store.set("stats", stats);
     renderQuiz();
   }
-  function advance() { if (game && game.picked !== null) { game.i++; nextQuestion(); } }
+  function advance() {
+    if (!game || game.picked === null) return;
+    var q = game.q;
+    if (q.type === "file" && q.step < q.steps.length - 1) {
+      q.step++; var st = q.steps[q.step];
+      q.options = st.options; q.answer = st.answer; q.prompt = st.q;
+      game.picked = null; game.note = "";
+      return renderQuiz();
+    }
+    game.i++; nextQuestion();
+  }
 
   /* ---------- Views ---------- */
   function chip(group, val, label) {
@@ -364,9 +396,15 @@
             '<h2 class="light-title" id="mixed-title">Mixed deck</h2>' +
             '<p class="lede">Every week shuffled together, for the final exam.</p>' +
             '<button class="mixed-btn" data-week="all" aria-label="Play the mixed deck">' +
-              '<div class="mixed-art"><div class="y"><svg aria-hidden="true"><rect width="100%" height="100%" fill="url(#maze)"/></svg><span class="label">Play all ' + (ALL_TERMS.length + ALL_QS.length + ARTS.length) + "</span></div>" +
+              '<div class="mixed-art"><div class="y"><svg aria-hidden="true"><rect width="100%" height="100%" fill="url(#maze)"/></svg><span class="label">Play all ' + (ALL_TERMS.length + ALL_QS.length + ARTS.length + FILES.length) + "</span></div>" +
               '<div class="bl"><svg aria-hidden="true"><rect width="100%" height="100%" fill="url(#waves)"/></svg></div></div>' +
             "</button>" +
+          "</section>" +
+          '<section class="filecard paper tilt-l" aria-labelledby="file-title">' +
+            '<div class="sticky"><span class="small">exam-style!</span></div>' +
+            '<h2 class="light-title" id="file-title">Case files</h2>' +
+            '<p class="lede">' + FILES.length + ' situations to solve step by step: spot the issue, pick the rule, apply it, conclude. Genocide abroad, a strike across the Taiwan Strait, pirates, vetoes, refugees, prisoners of war…</p>' +
+            '<button class="next small" data-week="files">Open a case file' + SVG.arrow + "</button>" +
           "</section>" +
           '<section class="artcard paper white tilt-r" aria-labelledby="art-title">' +
             '<h2 class="light-title" id="art-title">Article drill</h2>' +
@@ -376,7 +414,7 @@
           "</section>" +
           '<section class="email paper white tilt-r" aria-label="Your progress">' +
             '<p class="mono"><b>From:</b> Term Game<br><b>To:</b> You<br><b>Subject:</b> Re: Your progress<br><b>Date:</b> ' + esc(today) + "</p><hr>" +
-            '<div class="stat"><span>Terms + questions</span><b>' + (ALL_TERMS.length + ALL_QS.length + ARTS.length) + "</b></div>" +
+            '<div class="stat"><span>Terms + questions</span><b>' + (ALL_TERMS.length + ALL_QS.length + ARTS.length + FILES.length) + "</b></div>" +
             '<div class="stat"><span>Questions answered</span><b>' + stats.answered + "</b></div>" +
             '<div class="stat"><span>Accuracy</span><b>' + acc + "</b></div>" +
             '<div class="stat"><span>Best streak</span><b>' + (stats.bestStreak || 0) + "</b></div>" +
@@ -395,7 +433,7 @@
 
         '<section class="settings paper tilt-r" aria-label="Game settings">' +
           '<div class="setting"><h3>Question style</h3><div class="chips">' +
-            chip("mode", "mix", "Mix it up") + chip("mode", "apply", "Cases & scenarios") + chip("mode", "terms", "Terms, 8 forms") + chip("mode", "articles", "Articles") +
+            chip("mode", "mix", "Mix it up") + chip("mode", "apply", "Cases & scenarios") + chip("mode", "terms", "Terms, 8 forms") + chip("mode", "articles", "Articles") + chip("mode", "files", "Case files") +
           "</div></div>" +
           '<div class="setting"><h3>Round length</h3><div class="chips">' +
             chip("len", 10, "10 questions") + chip("len", 20, "20 questions") + chip("len", "all", "Whole week") +
@@ -418,7 +456,9 @@
       if (!rows.length) return "";
       return '<h3 class="wk-h c-' + wk.color + '"><span>' + pad(wk.w) + "</span> " + esc(wk.name) + "</h3><ol>" + rows.map(function (r) {
         var it = r.item;
-        var body = it.kind === "art"
+        var body = it.kind === "file"
+          ? "<b>Case file: " + esc(it.t) + "</b><span>" + esc(it.facts) + "</span>" + it.steps.map(function (st) { return "<span><strong>" + esc(st.tag) + ":</strong> " + esc(st.o[0]) + "</span>"; }).join("")
+          : it.kind === "art"
           ? "<b>" + esc(it.t) + ": " + esc(it.m) + "</b><span>" + esc(it.s) + "</span><em>" + esc(it.e) + "</em>"
           : it.kind === "term"
           ? "<b>" + esc(it.t) + "</b><span>" + esc(it.m) + "</span><em>" + esc(it.e) + "</em>"
@@ -656,6 +696,7 @@
     document.title = "Question " + n + " of " + total + " · PIL Term Game";
     var answered = game.picked !== null;
     var ok = answered && game.picked === q.answer;
+    var isFile = q.type === "file", lastStep = !isFile || q.step === q.steps.length - 1;
     var promptLong = !((it.kind === "term" && (q.type === "t2m" || q.type === "t2e" || q.type === "t2x")) || (it.kind === "art" && q.type === "a2m"));
 
     var dots = game.deck.map(function (_, i) {
@@ -678,7 +719,14 @@
     var feedback = "";
     if (answered) {
       var body;
-      if (it.kind === "art") {
+      if (isFile) {
+        var st = q.steps[q.step];
+        body =
+          '<span class="label">Answer</span><p class="term">' + esc(st.options[st.answer]) + "</p>" +
+          '<span class="label">Why</span><p class="def">' + esc(st.why) + "</p>" +
+          (st.ref ? '<span class="label">Slide reference</span><p class="ex">' + esc(slideRef(st.ref)) + "</p>" : "") +
+          (lastStep ? '<p class="casesum">Case result: ' + q.picks.filter(Boolean).length + " of " + q.steps.length + " steps right" + (q.picks.every(Boolean) ? ". Case solved!" : ". Missed steps send this case to Often wrong.") + "</p>" : "");
+      } else if (it.kind === "art") {
         body =
           '<p class="term">' + esc(it.t) + "</p>" +
           (q.swappedFrom ? '<p class="swap">That description belongs to <b>' + esc(q.swappedFrom.t) + "</b>.</p>" : "") +
@@ -706,9 +754,9 @@
         '<section class="feedback paper white tilt-r" aria-live="polite">' +
           '<p class="mono"><b>Week ' + pad(it.w) + "</b> · " + esc(wk.name) + "</p>" +
           '<p class="verdict ' + (ok ? "ok" : "no") + '">' + (ok ? "Correct" : "Not quite") + "</p>" +
-          (game.note ? '<p class="wnote hand ' + (ok ? "c-green" : "c-red") + '">' + esc(game.note) + "</p>" : "") +
+          (game.note && lastStep ? '<p class="wnote hand ' + (q.picks && !q.picks.every(Boolean) ? "c-red" : ok ? "c-green" : "c-red") + '">' + esc(game.note) + "</p>" : "") +
           body +
-          '<button class="next" data-next>' + (game.i + 1 >= total ? "See results" : "Next question") + SVG.arrow + "</button>" +
+          '<button class="next" data-next>' + (!lastStep ? "Next step" : game.i + 1 >= total ? "See results" : "Next question") + SVG.arrow + "</button>" +
         "</section>";
     }
 
@@ -723,7 +771,7 @@
         (answered ? "" : '<p class="hint">Keys: <kbd>1</kbd>–<kbd>' + q.options.length + "</kbd> to answer, <kbd>Enter</kbd> for next, <kbd>Esc</kbd> back to the desk.</p>") +
       "</div>";
 
-    var kindTag = it.kind === "q" ? '<span class="kind">' + esc(it.k === "tf" ? "true / false" : it.k === "not" ? "odd one out" : it.k) + "</span>" : it.kind === "art" ? '<span class="kind">article · ' + esc(ART_LABEL[q.type]) + "</span>" : '<span class="kind">term · ' + esc(FORM_LABEL[q.type] || "drill") + "</span>";
+    var kindTag = isFile ? '<span class="kind">case file · step ' + (q.step + 1) + " of " + q.steps.length + "</span>" : it.kind === "q" ? '<span class="kind">' + esc(it.k === "tf" ? "true / false" : it.k === "not" ? "odd one out" : it.k) + "</span>" : it.kind === "art" ? '<span class="kind">article · ' + esc(ART_LABEL[q.type]) + "</span>" : '<span class="kind">term · ' + esc(FORM_LABEL[q.type] || "drill") + "</span>";
 
     app.innerHTML =
       '<div class="quiz">' +
@@ -732,7 +780,9 @@
         '<section class="qcard paper white holes tilt-l" aria-labelledby="qprompt">' +
           '<div class="meta-row"><span class="mono"><b>' + esc(game.label) + "</b></span>" +
             '<span class="mono">Question ' + pad(n) + " / " + pad(total) + "</span></div>" +
-          '<p class="ask c-' + wk.color + '">' + ASK[q.type] + kindTag + "</p>" +
+          (isFile ? '<div class="casefile"><p class="cf-title">' + esc(it.t) + '</p><p class="cf-facts">' + esc(it.facts) + "</p>" +
+            '<ol class="cf-steps">' + q.steps.map(function (st, i) { return '<li class="' + (i < q.picks.length ? (q.picks[i] ? "ok" : "no") : i === q.step ? "now" : "") + '">' + esc(st.tag) + "</li>"; }).join("") + "</ol></div>" : "") +
+          '<p class="ask c-' + wk.color + '">' + (isFile ? esc(q.steps[q.step].tag) + ". Apply the law." : ASK[q.type]) + kindTag + "</p>" +
           '<h2 class="prompt' + (promptLong ? " long" : "") + '" id="qprompt" tabindex="-1">' + esc(q.prompt) + "</h2>" +
           (q.promptGloss ? '<p class="prompt-gloss"><span class="label">What this is</span>' + esc(q.promptGloss) + "</p>" : "") +
           '<ol class="options' + (q.options.length === 2 ? " two" : "") + '">' + opts + "</ol>" +
@@ -764,7 +814,9 @@
     var list = missed.length
       ? "<ol>" + missed.map(function (r) {
           var it = r.item;
-          return it.kind === "art"
+          return it.kind === "file"
+            ? "<li><b>Case file: " + esc(it.t) + "</b><span>" + esc(it.facts) + "</span>" + it.steps.map(function (st) { return "<span><strong>" + esc(st.tag) + ":</strong> " + esc(st.o[0]) + "</span>"; }).join("") + "</li>"
+            : it.kind === "art"
             ? "<li><b>" + esc(it.t) + ": " + esc(it.m) + "</b><span>" + esc(it.s) + "</span><em>" + esc(it.e) + "</em></li>"
             : it.kind === "term"
             ? "<li><b>" + esc(it.t) + "</b><span>" + esc(it.m) + "</span><em>" + esc(it.e) + "</em></li>"
@@ -809,6 +861,7 @@
     if (key === "all") return startGame(deckFor(WEEKS.map(function (wk) { return wk.w; })), "Mixed deck", "all");
     if (key === "wrong") return playWrong("all");
     if (key === "arts") return startGame(weave(ART_QS, ARTS), "Article drill", "arts");
+    if (key === "files") return startGame(shuffle(FILES), "Case files", "files");
     var w = +key, wk = weekMeta(w);
     startGame(deckFor([w]), "Week " + pad(w) + " · " + wk.name, w);
   }
