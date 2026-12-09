@@ -233,6 +233,62 @@ button{font:inherit; color:inherit}
 .review li span{display:block; font-size:14px; line-height:1.45; color:#3b3934}
 .review li em{display:block; font-family:var(--hand); font-style:normal; font-size:20px; color:#b0457a; margin-top:3px}
 
+/* ---------- Exam mode ---------- */
+.examcard{padding:22px 22px 22px; border-top:8px solid var(--ink)}
+.examcard .lede{font-size:14px; line-height:1.5; color:var(--ink-soft); margin:6px 0 12px}
+.examcard .sticky{right:-12px; top:-24px; left:auto; transform:rotate(8deg)}
+.exam-hist{font-size:21px; margin:0 0 12px}
+.exampage{max-width:860px; margin:0 auto; display:grid; gap:24px}
+.exam-cover{padding:56px 52px 40px 60px}
+.exam-cover .display{font-size:clamp(38px,5.6vw,62px); margin:8px 0 22px}
+.exam-cover .display .blue{color:var(--blue); display:block}
+.exam-cover .sticky{right:28px; left:auto; top:-18px; transform:rotate(6deg)}
+.exam-rules{width:100%; border-collapse:collapse; margin:0 0 20px; font-size:15px}
+.exam-rules th{text-align:left; width:120px; padding:8px 10px 8px 0; font-weight:600; vertical-align:top; border-top:1px solid var(--rule)}
+.exam-rules td{padding:8px 0; border-top:1px solid var(--rule)}
+.exam-cover .chips{margin:0 0 18px}
+.small-note{font-size:13px; color:var(--ink-soft); margin:16px 0 0}
+.exam{display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:34px; align-items:start}
+.exam .topbar{grid-column:1 / -1}
+.exam-meta{display:flex; gap:16px; align-items:center; color:#e9e5db}
+.exam-meta .mono{color:#e9e5db}
+.clock{font-family:var(--display); font-size:24px; color:#fff; background:#2a2a2a; padding:4px 12px; border-radius:6px}
+.clock.low{background:var(--red)}
+.exam-card{min-height:0}
+.opt.picked{background:rgba(45,107,234,.08)}
+.exam-actions{display:flex; flex-wrap:wrap; gap:10px; margin-top:22px; align-items:center}
+.ghost.small.on{background:var(--sticky); border-color:#2a2418}
+.ghost[disabled]{opacity:.4; cursor:default}
+.exam-confirm{margin-top:18px; padding:14px 16px; background:#fdf1d6; border-left:4px solid var(--sticky)}
+.exam-confirm p{margin:0 0 10px}
+.exam-side{padding:18px 18px 20px; position:sticky; top:20px}
+.exam-nav{display:grid; grid-template-columns:repeat(8,1fr); gap:5px; margin:10px 0 12px}
+.exam-nav button{font:500 12px var(--sans); padding:6px 0; border:1.5px solid #c9c3b5; background:#fff; border-radius:4px; cursor:pointer; min-height:30px}
+.exam-nav button.done{background:var(--ink); color:#fff; border-color:var(--ink)}
+.exam-nav button.flag{box-shadow:inset 0 -4px 0 var(--sticky)}
+.exam-nav button.now{outline:2px solid var(--blue); outline-offset:1px}
+.exam-nav .nav-gap{grid-column:1 / -1; height:4px}
+.legend-row{font-size:13px; display:flex; gap:12px; align-items:center; margin:0 0 12px}
+.legend-row i{display:inline-block; width:14px; height:14px; border-radius:3px; margin-right:4px; vertical-align:-2px}
+.legend-row i.done{background:var(--ink)} .legend-row i.flag{background:#fff; box-shadow:inset 0 -4px 0 var(--sticky); border:1.5px solid #c9c3b5}
+.hint.dark{color:var(--ink-soft); margin-top:12px}
+.hint.dark kbd{color:var(--ink); border-color:#c9c3b5}
+.exam-bars{padding:6px 28px 4px}
+.exam-bars h3{font-family:var(--mono); font-size:12px; font-weight:500; letter-spacing:.6px; text-transform:uppercase; color:var(--ink-soft); margin:16px 0 8px}
+.bar-row{display:grid; grid-template-columns:minmax(0,1fr) 120px 44px; gap:10px; align-items:center; font-size:14px; margin:5px 0}
+.bl-track{height:10px; background:#d9d4c7; border-radius:5px; overflow:hidden}
+.bl-track span{display:block; height:100%; background:var(--green)}
+.bl-val{font-variant-numeric:tabular-nums; text-align:right; font-weight:600}
+.exam-review .chips{margin:10px 0 4px}
+.exam-review li{display:grid; grid-template-columns:34px 1fr; gap:8px}
+.exam-review li.no .rv-n{background:var(--red)} .exam-review li.ok .rv-n{background:var(--green)}
+.rv-n{color:#fff; font-weight:700; font-size:13px; border-radius:4px; text-align:center; height:24px; line-height:24px}
+.exam-review li span.right{color:#1f7a55; font-weight:600}
+.exam-review li span.why{color:#5d5a53}
+.exam-review em.blank{color:var(--red); font-style:normal; font-weight:600}
+@media (max-width:1060px){ .exam{grid-template-columns:1fr} .exam-side{position:static} }
+@media (max-width:700px){ .exam-cover{padding:50px 20px 28px 30px} .exam-cover .sticky{right:-6px} .exam-nav{grid-template-columns:repeat(10,1fr)} .bar-row{grid-template-columns:minmax(0,1fr) 70px 40px} }
+
 /* ---------- Case files ---------- */
 .filecard{padding:24px 22px 22px; background:#e9c98f; margin-top:6px}
 .filecard::before{content:""; position:absolute; left:0; top:-22px; width:150px; height:24px; background:#e9c98f; border-radius:4px 14px 0 0; clip-path:polygon(0 0,82% 0,100% 100%,0 100%)}
