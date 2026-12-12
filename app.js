@@ -11,9 +11,11 @@
     { w: 9,  name: "The use of force",                 color: "red"    },
     { w: 10, name: "Human rights & humanitarian law",  color: "green"  },
     { w: 11, name: "International criminal law",       color: "blue"   },
-    { w: 12, name: "Refugees & the law of the sea",    color: "orange" }
+    { w: 12, name: "Refugees & the law of the sea",    color: "orange" },
+    { w: 14, name: "Diplomatic law & state responsibility", color: "pink" }
   ];
   var OPT_COLORS = ["orange", "green", "blue", "pink"];
+  var LET = ["a", "b", "c", "d", "e", "f"]; // the final exam labels its options (a)–(d)
   var TERMS = {}, QS = {}, INDEX = {};
   WEEKS.forEach(function (wk) {
     TERMS[wk.w] = (window.PIL_DATA[wk.w] || []).map(function (r, i) {
@@ -65,7 +67,12 @@
   function weekMeta(w) { for (var i = 0; i < WEEKS.length; i++) if (WEEKS[i].w === w) return WEEKS[i]; return null; }
   function short(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s; }
   function itemLabel(it) { return it.kind === "q" ? it.q : it.t; }
-  function correctText(it) { return it.kind === "term" ? it.m : it.o[it.a]; }
+  function correctText(it) { return it.kind === "term" ? it.m : answerText(it); }
+  // "Choose one or more answers" items store a as an array of correct indices.
+  function isMulti(it) { return Array.isArray(it.a); }
+  function answerText(it) { return isMulti(it) ? it.a.map(function (i) { return it.o[i]; }).join("  ·  ") : it.o[it.a]; }
+  function sameSet(a, b) { if (!a || !b || a.length !== b.length) return false; a = a.slice().sort(); b = b.slice().sort(); for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
+  function chooseLine(multi) { return '<span class="choose">(' + (multi ? "Choose one or more answers" : "Choose one answer") + ")</span>"; }
 
   /* ---------- Often wrong ---------- */
   function oftenWrong(week) {
@@ -119,23 +126,24 @@
     x2t: "Real example. Which term does it show?",
     t2e: "Which plain-English version fits this term?",
     t2x: "Which real example shows this term?",
-    ttf: "True or false?",
     pair: "Only one pair is matched correctly. Which?",
+    mpair: "Which pairs are matched correctly?",
+    multi: "Select every correct answer. No half marks.",
     scenario: "Apply it. What's the answer?",
-    tf: "True or false?",
     fill: "Fill in the blank.",
     not: "Which one does NOT fit?",
     "case": "Case check.",
     compare: "Spot the difference.",
     fact: "Quick fact."
   };
-  var FORM_LABEL = { t2m: "term → meaning", m2t: "meaning → term", e2t: "like I'm 5 → term", x2t: "example → term", t2e: "term → like I'm 5", t2x: "term → example", ttf: "true / false", pair: "matching pair" };
+  var FORM_LABEL = { t2m: "term → meaning", m2t: "meaning → term", e2t: "like I'm 5 → term", x2t: "example → term", t2e: "term → like I'm 5", t2x: "term → example", pair: "matching pair", mpair: "correct pairs" };
   // Every term is asked in one of eight forms, picked at random each time it comes up.
-  var TERM_FORMS = ["t2m", "m2t", "e2t", "x2t", "t2e", "t2x", "ttf", "pair"];
+  // All are in the final exam\'s format: options (a)–(d), "choose one" or "choose one or more".
+  var TERM_FORMS = ["t2m", "m2t", "e2t", "x2t", "t2e", "t2x", "pair", "mpair"];
   function hasExample(it) { return !!it.xe && goodExample(it.x) && low(it.x).indexOf(low(it.t)) === -1; }
   function goodExample(x) { return x.length >= 6 && !/^s\.\s?\d/i.test(x) && !/^(Challenge|Week|Art\. 4 list)/.test(x); }
   function valid(type, it) {
-    if (type === "t2m" || type === "ttf" || type === "pair") return true;
+    if (type === "t2m" || type === "pair" || type === "mpair") return true;
     if (type === "m2t") return low(it.m).indexOf(low(it.t)) === -1;
     if (type === "e2t") return it.e.length > 6 && low(it.e).indexOf(low(it.t)) === -1;
     if (type === "t2e") return it.e.length > 6 && low(it.e).indexOf(low(it.t)) === -1;
@@ -162,10 +170,10 @@
     cands.sort(function (a, b) { return Math.abs(a.length - correct.length) - Math.abs(b.length - correct.length); });
     return cands.slice(0, n);
   }
-  var ART_FORMS = ["a2m", "m2a", "s2a", "e2a", "x2a", "attf", "apair"];
-  var ART_LABEL = { a2m: "article → what it's about", m2a: "topic → article", s2a: "what it says → article", e2a: "like I'm 5 → article", x2a: "example → article", attf: "true / false", apair: "matching pair" };
+  var ART_FORMS = ["a2m", "m2a", "s2a", "e2a", "x2a", "apair", "ampair"];
+  var ART_LABEL = { a2m: "article → what it's about", m2a: "topic → article", s2a: "what it says → article", e2a: "like I'm 5 → article", x2a: "example → article", apair: "matching pair", ampair: "correct pairs" };
   ASK.a2m = "What is this article about?"; ASK.m2a = "Which article is this about?"; ASK.s2a = "Which article says this?";
-  ASK.e2a = "Explained like I'm 5. Which article is it?"; ASK.x2a = "Slide example. Which article applies?"; ASK.attf = "True or false?"; ASK.apair = "Only one pair is matched correctly. Which?";
+  ASK.e2a = "Explained like I'm 5. Which article is it?"; ASK.x2a = "Slide example. Which article applies?"; ASK.ampair = "Which articles are matched correctly?"; ASK.apair = "Only one pair is matched correctly. Which?";
   function numOf(label) { var m = label.match(/(Art(?:s)?\. [^ ]+|Chapter [VIX]+|Article \d+|Rules? [\d &]+|Preamble|Section \d)/); return m ? m[0] : label; }
   function artValid(type, a) {
     if (type === "x2a") return a.x.length > 6 && a.x.indexOf(numOf(a.t)) === -1;
@@ -177,13 +185,28 @@
     var rest = shuffle(ARTS.filter(function (o) { return o.g !== a.g && (!keep || keep(o)); }));
     return same.concat(rest);
   }
+  // "Choose one or more": four label → meaning pairs, 1–4 of them right. The asked item is always right.
+  function multiPairs(it, others, label, meaning, prompt, type) {
+    var seen = {}; seen[low(meaning(it))] = 1;
+    others = others.filter(function (o) { var k = low(meaning(o)); if (seen[k]) return false; seen[k] = 1; return true; });
+    var four = [it].concat(others.slice(0, 3)), spare = others.slice(3);
+    var n = 1 + Math.floor(Math.random() * 3) + (Math.random() < 0.12 ? 1 : 0); // 1–3 right, sometimes all 4
+    var right = [0].concat(shuffle([1, 2, 3]).slice(0, n - 1));
+    var wrongs = four.filter(function (_, i) { return right.indexOf(i) === -1; });
+    var opts = four.map(function (o, i) {
+      if (right.indexOf(i) !== -1) return { text: label(o) + "  →  " + meaning(o), ok: true };
+      // give a wrong item someone else's meaning: rotate among the wrong ones, or borrow a spare
+      var k = wrongs.indexOf(o), other = wrongs.length > 1 ? wrongs[(k + 1) % wrongs.length] : spare[0] || four[(i + 1) % 4];
+      return { text: label(o) + "  →  " + meaning(other), ok: false };
+    });
+    opts = shuffle(opts);
+    var ans = []; opts.forEach(function (o, i) { if (o.ok) ans.push(i); });
+    return { item: it, type: type, multi: true, prompt: prompt, options: opts.map(function (o) { return o.text; }), answer: ans };
+  }
   function makeArtQuestion(a) {
     var forms = ART_FORMS.filter(function (f) { return artValid(f, a); });
     var type = forms[Math.floor(Math.random() * forms.length)], opts, correct;
-    if (type === "attf") {
-      var swap = Math.random() < 0.5 ? artPool(a)[0] : null;
-      return { item: a, type: type, prompt: a.t + " is about: " + (swap ? swap.m : a.m), options: ["True", "False"], answer: swap ? 1 : 0, swappedFrom: swap };
-    }
+    if (type === "ampair") return multiPairs(a, artPool(a), function (o) { return o.t; }, function (o) { return o.m; }, "Which of the following match an article with what it is about?", type);
     if (type === "apair") {
       var o = artPool(a).slice(0, 4), wrong = [];
       for (var i = 0; i < 3; i++) wrong.push(o[i].t + "  →  " + o[(i + 1) % 4].m);
@@ -209,15 +232,13 @@
       return fq;
     }
     if (it.kind === "q") {
-      var opts0 = it.k === "tf" ? it.o.slice() : shuffle(it.o);
+      var opts0 = shuffle(it.o);
+      if (isMulti(it)) return { item: it, type: "multi", multi: true, prompt: it.q.replace(/\s*\(Choose one or more answers\)\s*$/, ""), options: opts0,
+        answer: it.a.map(function (i) { return opts0.indexOf(it.o[i]); }).sort() };
       return { item: it, type: it.k, prompt: it.q, options: opts0, answer: opts0.indexOf(it.o[it.a]) };
     }
     var type = forced || pickType(it), opts, correct;
-    if (type === "ttf") {
-      // Half the time show the right meaning, half the time a meaning that belongs to another term.
-      var swap = Math.random() < 0.5 ? poolFor(it).filter(function (o) { return low(o.m) !== low(it.m); })[0] : null;
-      return { item: it, type: type, prompt: "“" + it.t + "” means: " + (swap ? swap.m : it.m), options: ["True", "False"], answer: swap ? 1 : 0, swappedFrom: swap };
-    }
+    if (type === "mpair") return multiPairs(it, poolFor(it), function (o) { return o.t; }, function (o) { return o.m; }, "Which of the following match a term with its correct meaning?", type);
     if (type === "pair") {
       var others = poolFor(it, function (o) { return o.e.length > 6; }).slice(0, 6);
       var wrong = [];
@@ -293,7 +314,7 @@
   function nextQuestion() {
     if (game.i >= game.deck.length) return renderResults();
     game.q = makeQuestion(game.deck[game.i]);
-    game.picked = null; game.note = "";
+    game.picked = null; game.sel = []; game.note = "";
     renderQuiz();
   }
   function record(it, ok) {
@@ -311,8 +332,20 @@
   }
   function answer(idx) {
     if (!game || game.picked !== null || idx >= game.q.options.length) return;
-    game.picked = idx;
-    var ok = idx === game.q.answer;
+    if (game.q.multi) { // toggle; the answer is marked only when "Check answer" is pressed
+      var at = game.sel.indexOf(idx);
+      if (at === -1) game.sel.push(idx); else game.sel.splice(at, 1);
+      game.focusOpt = idx; // keep focus and scroll on the option just toggled
+      return renderQuiz();
+    }
+    settle(idx, idx === game.q.answer);
+  }
+  function checkMulti() {
+    if (!game || game.picked !== null || !game.q.multi || !game.sel.length) return;
+    settle(game.sel.slice().sort(), sameSet(game.sel, game.q.answer));
+  }
+  function settle(pick, ok) {
+    game.picked = pick;
     if (game.q.type === "file") {
       game.q.picks.push(ok);
       if (game.q.step < game.q.steps.length - 1) return renderQuiz(); // more steps to go
@@ -332,7 +365,7 @@
     if (q.type === "file" && q.step < q.steps.length - 1) {
       q.step++; var st = q.steps[q.step];
       q.options = st.options; q.answer = st.answer; q.prompt = st.q;
-      game.picked = null; game.note = "";
+      game.picked = null; game.sel = []; game.note = "";
       return renderQuiz();
     }
     game.i++; nextQuestion();
@@ -386,18 +419,19 @@
         '<section class="brief paper white holes tilt-l" aria-labelledby="title">' +
           '<div class="sticky"><span class="big">FINAL</span>' + SVG.uline + '<span class="small">exam prep</span></div>' +
           '<h1 class="display" id="title">Public International Law<span class="blue">Term Game</span></h1>' +
-          '<p class="lede">Cases, scenarios and every term from Weeks 1–12, each asked in several forms, one week at a time. Every answer comes with the official meaning, a plain-English version and a real example, explained.</p>' +
+          '<p class="lede">Every question is in the final exam\'s format: options (a)–(d), marked “Choose one answer” or “Choose one or more answers”. Cases, scenarios, articles and every term from Weeks 1–14, one week at a time, each answer explained.</p>' +
           '<ul class="week-list">' + weeksHtml + "</ul>" +
         "</section>" +
 
         '<div class="side">' +
           '<section class="examcard paper white tilt-l" aria-labelledby="examc-title">' +
             '<div class="sticky"><span class="big">EXAM</span>' + SVG.uline + "</div>" +
-            '<p class="mono">PRACTICE FINAL · WEEKS 1–12</p>' +
+            '<p class="mono">PRACTICE FINAL · WEEKS 1–14</p>' +
             '<h2 class="light-title" id="examc-title">Final exam mode</h2>' +
-            '<p class="lede">60 questions like a real intro PIL paper: concepts, 30 situations and a 10-part problem question. ' + EXAM_MIN + ' minutes, marked at the end with a breakdown by week.</p>' +
+            '<p class="lede">The real format: ' + EXAM_N + ' questions, (a)–(d), ' + EXAM_MIN + ' minutes. Some say “choose one answer”, others “choose one or more”, with no half marks. A fresh paper every time, weighted by topic.</p>' +
             ((stats.exam && stats.exam.attempts) ? '<p class="exam-hist hand">best ' + stats.exam.best + "% · last " + stats.exam.last + "%</p>" : "") +
-            '<button class="next small" data-week="exam">Sit the exam' + SVG.arrow + "</button>" +
+            '<div class="exam-btns"><button class="next small" data-week="exam">Sit the exam' + SVG.arrow + "</button>" +
+            '<button class="ghost small" data-week="multi">Drill “choose one or more” (' + MULTI_QS.length + ")</button></div>" +
           "</section>" +
           wrongCard +
           flipCard +
@@ -433,9 +467,9 @@
             (hasProgress() ? '<button class="ghost small" data-reset-all>Reset my progress</button>' : "") +
           "</section>" +
           '<aside class="doodle-card tilt-xl">' +
-            '<span class="mono" style="color:#9d988d">PIL · Weeks 1–10</span>' +
+            '<span class="mono" style="color:#9d988d">PIL · Weeks 1–14</span>' +
             '<span class="hand">pick a week, circle the right answer</span>' +
-            "<p>Cases, scenarios, true or false, fill in the blank, odd one out, spot the difference and quick facts. Every term also comes up in eight forms, from matching pairs to real examples.</p>" +
+            "<p>Exam-format only: (a)–(d), choose one or choose one or more. Cases, scenarios, article text to apply, odd one out and quick facts. Every term also comes up in eight forms, from matching pairs to real examples.</p>" +
             '<div class="doodle-grid" aria-hidden="true">' + SVG.doodles.join("") + "</div>" +
             '<div class="blocks" aria-hidden="true"><div class="g">' + SVG.blockG + '</div><div class="b">' + SVG.blockB + '</div><div class="o">' + SVG.blockO + "</div></div>" +
           "</aside>" +
@@ -472,7 +506,7 @@
           ? "<b>" + esc(it.t) + ": " + esc(it.m) + "</b><span>" + esc(it.s) + "</span><em>" + esc(it.e) + "</em>"
           : it.kind === "term"
           ? "<b>" + esc(it.t) + "</b><span>" + esc(it.m) + "</span><em>" + esc(it.e) + "</em>"
-          : "<b>" + esc(it.q) + '</b><span><strong>Answer:</strong> ' + esc(it.o[it.a]) + "</span><span class=\"why\">" + esc(it.why) + "</span>" + (it.eli ? "<em>" + esc(it.eli) + "</em>" : "");
+          : "<b>" + esc(it.q) + '</b><span><strong>' + (isMulti(it) ? "Answers" : "Answer") + ":</strong> " + esc(answerText(it)) + "</span><span class=\"why\">" + esc(it.why) + "</span>" + (it.eli ? "<em>" + esc(it.eli) + "</em>" : "");
         return "<li>" + '<div class="tl">' + tally(r.rec.m) + (r.rec.s ? '<span class="prog">' + r.rec.s + "/" + MASTER_AFTER + " right</span>" : "") + "</div><div>" + body + "</div></li>";
       }).join("") + "</ol>";
     }).join("");
@@ -541,13 +575,13 @@
   /* "Got it" has to be earned: 5 questions on this term, all right.
      Only forms where the term is given and you pick what it means (asking "which term?" would give it away). */
   var CHECK_N = 5;
-  var CHECK_FORMS = ["t2m", "t2e", "t2x", "ttf", "pair"];
+  var CHECK_FORMS = ["t2m", "m2t", "t2e", "t2x", "pair"];
   function startCheck() {
     var it = flip.deck[flip.i];
     if (!it) return;
     if (known[it.id]) return markCard(true); // already proven earlier
     var forms = shuffle(CHECK_FORMS.filter(function (t) { return valid(t, it); }));
-    var pad_ = ["ttf", "pair", "t2m"], k = 0;
+    var pad_ = ["m2t", "pair", "t2m"], k = 0;
     while (forms.length < CHECK_N) forms.push(pad_[k++ % pad_.length]);
     flip.check = { it: it, qs: forms.slice(0, CHECK_N).map(function (t) { return makeQuestion(it, t); }), i: 0, picked: null, done: null };
     renderFlip();
@@ -596,7 +630,7 @@
         extra = " disabled";
       }
       return '<li><button class="' + cls + '" data-check-opt="' + i + '"' + extra + ' aria-label="Option ' + (i + 1) + ": " + esc(o) + '">' +
-        '<span class="n c-' + OPT_COLORS[i] + '">' + pad(i + 1) + "</span>" + optText(q, o) + mark + "</span></button></li>";
+        '<span class="n c-' + OPT_COLORS[i] + '">(' + LET[i] + ")</span>" + optText(q, o) + mark + "</span></button></li>";
     }).join("");
     var foot;
     if (!answered) {
@@ -705,7 +739,7 @@
     var total = game.deck.length, n = game.i + 1;
     document.title = "Question " + n + " of " + total + " · PIL Term Game";
     var answered = game.picked !== null;
-    var ok = answered && game.picked === q.answer;
+    var ok = answered && (q.multi ? sameSet(game.picked, q.answer) : game.picked === q.answer);
     var isFile = q.type === "file", lastStep = !isFile || q.step === q.steps.length - 1;
     var promptLong = !((it.kind === "term" && (q.type === "t2m" || q.type === "t2e" || q.type === "t2x")) || (it.kind === "art" && q.type === "a2m"));
 
@@ -716,14 +750,17 @@
 
     var opts = q.options.map(function (o, i) {
       var c = OPT_COLORS[i], extra = "", cls = "opt", mark = "";
+      var isAns = q.multi ? q.answer.indexOf(i) !== -1 : i === q.answer;
+      var mine = q.multi ? (answered ? game.picked : game.sel).indexOf(i) !== -1 : i === game.picked;
       if (answered) {
-        if (i === q.answer) mark = SVG.circle("#1b1b1b") + '<span class="tag c-green">' + (ok ? "yes!" : "this one") + "</span>";
-        else if (i === game.picked) { mark = SVG.strike; cls += " dim"; }
+        if (isAns) mark = SVG.circle("#1b1b1b") + '<span class="tag c-green">' + (q.multi ? (mine ? "right" : "missed") : ok ? "yes!" : "this one") + "</span>";
+        else if (mine) { mark = SVG.strike; cls += " dim"; }
         else cls += " dim";
         extra = " disabled";
-      }
-      return '<li><button class="' + cls + '" data-opt="' + i + '"' + extra + ' aria-label="Option ' + (i + 1) + ": " + esc(o) + '">' +
-        '<span class="n c-' + c + '">' + pad(i + 1) + "</span>" + optText(q, o) + mark + "</span></button></li>";
+      } else if (q.multi && mine) { cls += " picked"; mark = SVG.circle("#2d6bea"); }
+      if (q.multi && !answered) extra += ' aria-pressed="' + mine + '"';
+      return '<li><button class="' + cls + '" data-opt="' + i + '"' + extra + ' aria-label="Option ' + LET[i] + ": " + esc(o) + '">' +
+        '<span class="n c-' + c + '">(' + LET[i] + ")</span>" + optText(q, o) + mark + "</span></button></li>";
     }).join("");
 
     var feedback = "";
@@ -755,7 +792,7 @@
           exampleHtml(it);
       } else {
         body =
-          '<span class="label">Answer</span><p class="term">' + esc(it.o[it.a]) + "</p>" +
+          '<span class="label">' + (isMulti(it) ? "Correct answers" : "Answer") + '</span><p class="term">' + esc(answerText(it)) + "</p>" +
           '<span class="label">Why</span><p class="def">' + esc(it.why) + "</p>" +
           (it.eli ? '<div class="eli">' + SVG.heart + '<span class="label">Like I\'m 5</span><p>' + esc(it.eli) + "</p></div>" : "") +
           (it.ref ? '<span class="label">Slide reference</span><p class="ex">' + esc(slideRef(it.ref)) + "</p>" : "");
@@ -764,6 +801,7 @@
         '<section class="feedback paper white tilt-r" aria-live="polite">' +
           '<p class="mono"><b>Week ' + pad(it.w) + "</b> · " + esc(wk.name) + "</p>" +
           '<p class="verdict ' + (ok ? "ok" : "no") + '">' + (ok ? "Correct" : "Not quite") + "</p>" +
+          (q.multi && !ok ? '<p class="swap">On the exam this scores zero: you need every correct option and none of the wrong ones. The circled options are the right set.</p>' : "") +
           (game.note && lastStep ? '<p class="wnote hand ' + (q.picks && !q.picks.every(Boolean) ? "c-red" : ok ? "c-green" : "c-red") + '">' + esc(game.note) + "</p>" : "") +
           body +
           '<button class="next" data-next>' + (!lastStep ? "Next step" : game.i + 1 >= total ? "See results" : "Next question") + SVG.arrow + "</button>" +
@@ -778,10 +816,10 @@
           '<div class="streak">' + (game.streak >= 3 ? "streak ×" + game.streak + ", on a roll!" : "streak ×" + game.streak) + "</div>" +
         "</section>" +
         feedback +
-        (answered ? "" : '<p class="hint">Keys: <kbd>1</kbd>–<kbd>' + q.options.length + "</kbd> to answer, <kbd>Enter</kbd> for next, <kbd>Esc</kbd> back to the desk.</p>") +
+        (answered ? "" : '<p class="hint">Keys: <kbd>A</kbd>–<kbd>D</kbd> or <kbd>1</kbd>–<kbd>4</kbd> to ' + (q.multi ? "select, <kbd>Enter</kbd> to check" : "answer, <kbd>Enter</kbd> for next") + ", <kbd>Esc</kbd> back to the desk.</p>") +
       "</div>";
 
-    var kindTag = isFile ? '<span class="kind">case file · step ' + (q.step + 1) + " of " + q.steps.length + "</span>" : it.kind === "q" ? '<span class="kind">' + esc(it.k === "tf" ? "true / false" : it.k === "not" ? "odd one out" : it.k) + "</span>" : it.kind === "art" ? '<span class="kind">article · ' + esc(ART_LABEL[q.type]) + "</span>" : '<span class="kind">term · ' + esc(FORM_LABEL[q.type] || "drill") + "</span>";
+    var kindTag = isFile ? '<span class="kind">case file · step ' + (q.step + 1) + " of " + q.steps.length + "</span>" : it.kind === "q" ? '<span class="kind">' + esc(isMulti(it) ? "choose one or more" : it.k === "not" ? "odd one out" : it.k) + "</span>" : it.kind === "art" ? '<span class="kind">article · ' + esc(ART_LABEL[q.type]) + "</span>" : '<span class="kind">term · ' + esc(FORM_LABEL[q.type] || "drill") + "</span>";
 
     app.innerHTML =
       '<div class="quiz">' +
@@ -794,9 +832,10 @@
           (isFile ? '<div class="casefile"><p class="cf-title">' + esc(it.t) + '</p><p class="cf-facts">' + esc(it.facts) + "</p>" +
             '<ol class="cf-steps">' + q.steps.map(function (st, i) { return '<li class="' + (i < q.picks.length ? (q.picks[i] ? "ok" : "no") : i === q.step ? "now" : "") + '">' + esc(st.tag) + "</li>"; }).join("") + "</ol></div>" : "") +
           '<p class="ask c-' + wk.color + '">' + (isFile ? esc(q.steps[q.step].tag) + ". Apply the law." : ASK[q.type]) + kindTag + "</p>" +
-          '<h2 class="prompt' + (promptLong ? " long" : "") + '" id="qprompt" tabindex="-1">' + esc(q.prompt) + "</h2>" +
+          '<h2 class="prompt' + (promptLong ? " long" : "") + '" id="qprompt" tabindex="-1">' + esc(q.prompt) + " " + chooseLine(q.multi) + "</h2>" +
           (q.promptGloss ? '<p class="prompt-gloss"><span class="label">What this is</span>' + esc(q.promptGloss) + "</p>" : "") +
           '<ol class="options' + (q.options.length === 2 ? " two" : "") + '">' + opts + "</ol>" +
+          (q.multi && !answered ? '<div class="multi-check"><button class="next small" data-check-multi' + (game.sel.length ? "" : " disabled") + ">Check answer" + SVG.arrow + '</button><span class="mono">' + game.sel.length + " selected · all-or-nothing, like the exam</span></div>" : "") +
         "</section>" + side +
       "</div>";
 
@@ -809,6 +848,9 @@
           if (fb) fb.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
         }
       }
+    } else if (game.focusOpt != null) {
+      var fo = app.querySelector('[data-opt="' + game.focusOpt + '"]'); game.focusOpt = null;
+      if (fo) fo.focus({ preventScroll: true });
     } else { var h = document.getElementById("qprompt"); if (h) h.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); }
   }
 
@@ -873,6 +915,7 @@
     if (key === "wrong") return playWrong("all");
     if (key === "arts") return startGame(weave(ART_QS, ARTS), "Article drill", "arts");
     if (key === "files") return startGame(shuffle(FILES), "Case files", "files");
+    if (key === "multi") return playMulti();
     var w = +key, wk = weekMeta(w);
     startGame(deckFor([w]), "Week " + pad(w) + " · " + wk.name, w);
   }
@@ -883,19 +926,48 @@
     // most-missed first, but shuffled within the round so the order isn't memorised
     startGame(shuffle(items), week == null ? "Often wrong" : "Often wrong · Week " + pad(week), null, "wrong", true);
   }
-  /* ---------- Exam mode: a 60-question practice final ---------- */
-  var EXAM_MIN = 90;
-  var SEC_NAME = { A: "Section A · Concepts", B: "Section B · Situations", C: "Section C · Problem question" };
+  /* ---------- Exam mode: a 60-question paper in the final's format ---------- */
+  // Format from the Final Examination instructions page: 60 multiple-choice questions, options (a)–(d),
+  // 90 minutes (about 90 seconds a question). Each question says "Choose one answer" or "Choose one or
+  // more answers"; for the second, every correct option must be chosen, and there are no half marks.
+  // Every attempt draws a fresh paper, with questions spread roughly by the time spent on each topic.
+  var EXAM_MIN = 90, EXAM_N = 60;
+  var EXAM_QUOTA = [ // week, questions, of which "choose one or more"
+    [1, 2, 1], [2, 4, 1], [4, 6, 2], [6, 7, 2], [8, 6, 2], [9, 8, 2], [10, 8, 3], [11, 7, 2], [12, 6, 2], [14, 6, 2]
+  ];
   var EXAM_ITEMS = (window.PIL_EXAM || []).map(function (r, i) {
     var it = { kind: "q", exam: true, id: "x-" + i, w: r.w, sec: r.sec, k: r.sec === "C" ? "case" : r.sec === "B" ? "scenario" : "fact",
-      q: r.q, o: r.o, a: r.a || 0, why: r.why, ref: r.ref, facts: r.sec === "C" ? window.PIL_EXAM_FACTS : "", t: r.sec === "C" ? "Section C problem question" : "" };
+      q: r.q, o: r.o, a: r.a || 0, why: r.why, ref: r.ref, facts: r.sec === "C" ? window.PIL_EXAM_FACTS : "", t: r.sec === "C" ? "Problem question" : "" };
     INDEX[it.id] = it; return it;
   });
+  var MULTI_QS = ALL_QS.filter(isMulti);
+  function examPool(w) {
+    var written = EXAM_ITEMS.filter(function (it) { return it.w === w; });
+    var bank = (QS[w] || []).filter(function (it) { return !isMulti(it) && it.o.length === 4; });
+    return { written: shuffle(written), bank: shuffle(bank), multi: shuffle((QS[w] || []).filter(isMulti)) };
+  }
+  function drawPaper() {
+    var paper = [];
+    EXAM_QUOTA.forEach(function (row) {
+      var w = row[0], n = row[1], m = row[2], P = examPool(w), picked = [];
+      picked = picked.concat(P.multi.slice(0, m));
+      // single-answer questions: alternate between exam-style items and the week's case/scenario bank
+      var i = 0;
+      while (picked.length < n && (P.written.length || P.bank.length)) {
+        var from = (i++ % 2 === 0 && P.written.length) || !P.bank.length ? P.written : P.bank;
+        picked.push(from.shift());
+      }
+      while (picked.length < n && P.multi.length > m) picked.push(P.multi.splice(m, 1)[0]);
+      paper = paper.concat(shuffle(picked)); // topic order across the paper, shuffled within a topic
+    });
+    return paper.slice(0, EXAM_N);
+  }
   var exam = null;
   function fmtTime(s) { s = Math.max(0, Math.round(s)); var m = Math.floor(s / 60), r = s % 60; return m + ":" + (r < 10 ? "0" : "") + r; }
   function examGrade(p) { return p >= 85 ? "A" : p >= 75 ? "B" : p >= 65 ? "C" : p >= 50 ? "D (pass)" : "F (fail)"; }
+  function hasPick(p) { return p !== null && (!Array.isArray(p) || p.length > 0); }
   function examCover() {
-    game = null; flip = null; stopExamTimer(); exam = null; stopExamTimer();
+    game = null; flip = null; stopExamTimer();
     exam = { phase: "cover", timed: exam ? exam.timed : true };
     var hist = stats.exam || {};
     document.title = "Practice exam · PIL Term Game";
@@ -904,15 +976,15 @@
         '<div class="topbar"><button class="back" data-home>' + SVG.backArrow + "desk</button><span></span></div>" +
         '<section class="exam-cover paper white holes tilt-l" aria-labelledby="ex-title">' +
           '<div class="sticky"><span class="big">FINAL</span>' + SVG.uline + '<span class="small">practice run</span></div>' +
-          '<p class="mono">PUBLIC INTERNATIONAL LAW · PRACTICE FINAL EXAMINATION · WEEKS 1–12</p>' +
+          '<p class="mono">PUBLIC INTERNATIONAL LAW · PRACTICE FINAL EXAMINATION · WEEKS 1–14</p>' +
           '<h1 class="display" id="ex-title">Final exam<span class="blue">practice paper</span></h1>' +
           '<table class="exam-rules"><tbody>' +
-            '<tr><th>Questions</th><td>60 multiple-choice questions, 1 mark each</td></tr>' +
-            '<tr><th>Section A</th><td>20 concept questions</td></tr>' +
-            '<tr><th>Section B</th><td>30 short situations: apply the rule to the facts</td></tr>' +
-            '<tr><th>Section C</th><td>One problem question (Aurelia, Ostra and Borvia) in 10 parts</td></tr>' +
-            '<tr><th>Time</th><td>' + EXAM_MIN + ' minutes if timed; the paper submits itself when time runs out</td></tr>' +
-            '<tr><th>Rules</th><td>No feedback until you submit. You can move between questions, change answers and flag ones to revisit.</td></tr>' +
+            '<tr><th>Questions</th><td>' + EXAM_N + ' multiple-choice questions with answers (a), (b), (c) and (d). A fresh paper is drawn every attempt.</td></tr>' +
+            '<tr><th>Choose one answer</th><td>Pick the one correct (or best) answer. Picking more than one scores nothing.</td></tr>' +
+            '<tr><th>Choose one or more answers</th><td>There could be more than one correct answer: pick <b>all</b> the correct ones. Missing one, or adding a wrong one, scores nothing. No half scores.</td></tr>' +
+            '<tr><th>Time</th><td>' + EXAM_MIN + ' minutes, about 90 seconds a question. If timed, the paper submits itself when time runs out.</td></tr>' +
+            '<tr><th>Treaties</th><td>When a question turns on a treaty, the text of the article is given in the question. It is not a memory test: read the text and apply it.</td></tr>' +
+            '<tr><th>Scope</th><td>Lecture topics, weighted by the time spent on each, from the international legal order to diplomatic law and state responsibility.</td></tr>' +
           "</tbody></table>" +
           '<div class="chips" role="group" aria-label="Timing">' +
             '<button class="chip" data-exam="timed" aria-pressed="' + exam.timed + '">Timed (' + EXAM_MIN + ' min)</button>' +
@@ -920,17 +992,19 @@
           "</div>" +
           (hist.attempts ? '<p class="exam-hist hand">Attempts: ' + hist.attempts + " · best " + hist.best + "% · last " + hist.last + "%</p>" : "") +
           '<button class="next" data-exam="start">Turn the page and start' + SVG.arrow + "</button>" +
-          '<p class="small-note">Questions are written for this practice paper and aren\'t from any real past exam. Everything you miss goes to Often wrong.</p>' +
+          '<p class="small-note">Written to match the format on the instructions page; these aren\'t real past exam questions. International environmental law is on the topic list but wasn\'t in the slides given to the game, so it isn\'t covered here. Everything you miss goes to Often wrong.</p>' +
         "</section>" +
       "</div>";
     window.scrollTo({ top: 0 });
   }
   function startExam() {
-    var bySec = function (s) { return EXAM_ITEMS.filter(function (it) { return it.sec === s; }); };
-    // keep the paper's section order; shuffle within A and B; keep C in its logical order
-    var items = shuffle(bySec("A")).concat(shuffle(bySec("B")), bySec("C"));
-    var qs = items.map(function (it) { var o = shuffle(it.o); return { item: it, options: o, answer: o.indexOf(it.o[it.a]) }; });
-    exam = { phase: "paper", timed: exam.timed, qs: qs, picks: qs.map(function () { return null; }), flags: qs.map(function () { return false; }), i: 0,
+    var qs = drawPaper().map(function (it) {
+      var o = shuffle(it.o);
+      return isMulti(it)
+        ? { item: it, multi: true, options: o, answer: it.a.map(function (i) { return o.indexOf(it.o[i]); }).sort() }
+        : { item: it, multi: false, options: o, answer: o.indexOf(it.o[it.a]) };
+    });
+    exam = { phase: "paper", timed: exam.timed, qs: qs, picks: qs.map(function (q) { return q.multi ? [] : null; }), flags: qs.map(function () { return false; }), i: 0,
       start: Date.now(), limit: EXAM_MIN * 60, confirm: false };
     if (exam.timed) exam.timer = setInterval(tickExam, 1000);
     renderExam();
@@ -944,19 +1018,23 @@
     if (el) { el.textContent = fmtTime(left); el.classList.toggle("low", left < 300); }
     if (left <= 0) submitExam(true);
   }
-  function renderExam() {
-    var q = exam.qs[exam.i], it = q.item, n = exam.i + 1, total = exam.qs.length;
-    var answered = exam.picks.filter(function (p) { return p !== null; }).length;
+  function examPick(v) {
+    var q = exam.qs[exam.i], p = exam.picks[exam.i];
+    if (q.multi) { var at = p.indexOf(v); if (at === -1) p.push(v); else p.splice(at, 1); }
+    else exam.picks[exam.i] = p === v ? null : v;
+  }
+  function renderExam(focusOpt) {
+    var q = exam.qs[exam.i], it = q.item, n = exam.i + 1, total = exam.qs.length, pick = exam.picks[exam.i];
+    var answered = exam.picks.filter(hasPick).length;
     document.title = "Exam " + n + "/" + total + " · PIL Term Game";
     var nav = exam.qs.map(function (x, i) {
-      var cls = (exam.picks[i] !== null ? "done" : "") + (exam.flags[i] ? " flag" : "") + (i === exam.i ? " now" : "");
-      var gap = i === 20 || i === 50 ? '<span class="nav-gap"></span>' : "";
-      return gap + '<button class="' + cls + '" data-exam-go="' + i + '" aria-label="Question ' + (i + 1) + (exam.picks[i] !== null ? ", answered" : "") + (exam.flags[i] ? ", flagged" : "") + '">' + (i + 1) + "</button>";
+      var cls = (hasPick(exam.picks[i]) ? "done" : "") + (exam.flags[i] ? " flag" : "") + (i === exam.i ? " now" : "") + (x.multi ? " multi" : "");
+      return '<button class="' + cls + '" data-exam-go="' + i + '" aria-label="Question ' + (i + 1) + (x.multi ? ", choose one or more" : "") + (hasPick(exam.picks[i]) ? ", answered" : "") + (exam.flags[i] ? ", flagged" : "") + '">' + (i + 1) + "</button>";
     }).join("");
     var opts = q.options.map(function (o, i) {
-      var sel = exam.picks[exam.i] === i;
-      return '<li><button class="opt' + (sel ? " picked" : "") + '" data-exam-pick="' + i + '" aria-pressed="' + sel + '"><span class="n c-' + OPT_COLORS[i] + '">' + String.fromCharCode(65 + i) +
-        '</span><span class="txt">' + esc(o) + (sel ? SVG.circle("#1b1b1b") : "") + "</span></button></li>";
+      var sel = q.multi ? pick.indexOf(i) !== -1 : pick === i;
+      return '<li><button class="opt' + (sel ? " picked" : "") + '" data-exam-pick="' + i + '" aria-pressed="' + sel + '"><span class="n c-' + OPT_COLORS[i] + '">(' + LET[i] +
+        ')</span><span class="txt">' + esc(o) + (sel ? SVG.circle("#1b1b1b") : "") + "</span></button></li>";
     }).join("");
     var confirmBox = exam.confirm
       ? '<div class="exam-confirm" role="alertdialog" aria-label="Submit the paper?"><p><b>Submit your paper?</b> ' + answered + " of " + total + " answered" +
@@ -969,9 +1047,9 @@
           '<div class="exam-meta"><span class="mono">' + answered + "/" + total + " answered</span>" +
           (exam.timed ? '<span class="clock" id="ex-clock">' + fmtTime(examLeft()) + "</span>" : '<span class="mono">untimed</span>') + "</div></div>" +
         '<section class="qcard paper white holes tilt-l exam-card" aria-labelledby="qprompt">' +
-          '<div class="meta-row"><span class="mono"><b>' + esc(SEC_NAME[it.sec]) + "</b></span><span class=\"mono\">Question " + pad(n) + " / " + total + "</span></div>" +
-          (it.sec === "C" ? '<div class="casefile"><p class="cf-title">Problem question: read the facts</p><p class="cf-facts">' + esc(window.PIL_EXAM_FACTS) + "</p></div>" : "") +
-          '<h2 class="prompt long" id="qprompt" tabindex="-1">' + esc(it.q) + "</h2>" +
+          '<div class="meta-row"><span class="mono"><b>Question ' + n + "</b></span><span class=\"mono\">" + n + " / " + total + "</span></div>" +
+          (it.facts ? '<div class="casefile"><p class="cf-title">Problem question: read the facts</p><p class="cf-facts">' + esc(it.facts) + "</p></div>" : "") +
+          '<h2 class="prompt long" id="qprompt" tabindex="-1">' + esc(q.multi ? it.q.replace(/\s*\(Choose one or more answers\)\s*$/, "") : it.q) + " " + chooseLine(q.multi) + "</h2>" +
           '<ol class="options">' + opts + "</ol>" +
           '<div class="exam-actions">' +
             '<button class="ghost small" data-exam="prev"' + (exam.i === 0 ? " disabled" : "") + ">← Previous</button>" +
@@ -980,17 +1058,21 @@
           "</div>" + confirmBox +
         "</section>" +
         '<aside class="exam-side paper tilt-r" aria-label="Question navigator">' +
-          '<p class="mono"><b>Navigator</b> · A 1–20 · B 21–50 · C 51–60</p><div class="exam-nav">' + nav + "</div>" +
+          '<p class="mono"><b>Navigator</b> · underlined = choose one or more</p><div class="exam-nav">' + nav + "</div>" +
           '<p class="legend-row"><i class="done"></i>answered <i class="flag"></i>flagged</p>' +
           '<button class="ghost small" data-exam="ask">Submit paper</button>' +
-          '<p class="hint dark">Keys: <kbd>1</kbd>–<kbd>4</kbd> or <kbd>A</kbd>–<kbd>D</kbd> answer · <kbd>←</kbd> <kbd>→</kbd> move · <kbd>F</kbd> flag</p>' +
+          '<p class="hint dark">Keys: <kbd>A</kbd>–<kbd>D</kbd> or <kbd>1</kbd>–<kbd>4</kbd> circle an answer (again to undo) · <kbd>←</kbd> <kbd>→</kbd> move · <kbd>F</kbd> flag</p>' +
         "</aside>" +
       "</div>";
-    var h = document.getElementById("qprompt"); if (h) h.focus({ preventScroll: true });
+    var f = focusOpt != null ? app.querySelector('[data-exam-pick="' + focusOpt + '"]') : document.getElementById("qprompt");
+    if (f) f.focus({ preventScroll: true });
   }
   function submitExam(auto) {
     stopExamTimer();
-    var res = exam.qs.map(function (q, i) { return { q: q, pick: exam.picks[i], ok: exam.picks[i] === q.answer }; });
+    var res = exam.qs.map(function (q, i) {
+      var p = exam.picks[i];
+      return { q: q, pick: p, ok: q.multi ? sameSet(p, q.answer) : p === q.answer };
+    });
     res.forEach(function (r) { stats.answered++; if (r.ok) stats.correct++; recordExam(r.q.item, r.ok); });
     var score = res.filter(function (r) { return r.ok; }).length, pct = Math.round(100 * score / res.length);
     var h = stats.exam || { attempts: 0, best: 0, last: 0 };
@@ -1004,6 +1086,11 @@
     if (!ok) { r = r || { m: 0, s: 0, at: 0 }; r.m++; r.s = 0; r.at = Date.now(); stats.miss[it.id] = r; }
     else if (r && r.m > 0 && r.s < MASTER_AFTER) r.s++;
   }
+  function pickText(q, p) {
+    if (!hasPick(p)) return '<em class="blank">blank</em>';
+    var list = Array.isArray(p) ? p.slice().sort() : [p];
+    return list.map(function (i) { return "(" + LET[i] + ") " + esc(q.options[i]); }).join("<br>");
+  }
   function renderExamResults() {
     var E = exam, res = E.res;
     document.title = "Exam results · PIL Term Game";
@@ -1011,7 +1098,7 @@
       var ok = list.filter(function (r) { return r.ok; }).length, p = list.length ? Math.round(100 * ok / list.length) : 0;
       return '<div class="bar-row"><span class="bl-label">' + label + '</span><span class="bl-track"><span style="width:' + p + '%"></span></span><span class="bl-val">' + ok + "/" + list.length + "</span></div>";
     }
-    var secs = ["A", "B", "C"].map(function (s) { return bar(SEC_NAME[s].split(" · ")[1], res.filter(function (r) { return r.q.item.sec === s; })); }).join("");
+    var kinds = bar("Choose one answer", res.filter(function (r) { return !r.q.multi; })) + bar("Choose one or more", res.filter(function (r) { return r.q.multi; }));
     var weeks = WEEKS.map(function (wk) {
       var l = res.filter(function (r) { return r.q.item.w === wk.w; });
       return l.length ? bar("Week " + pad(wk.w) + " · " + esc(wk.name), l) : "";
@@ -1020,12 +1107,14 @@
       var l = res.filter(function (r) { return r.q.item.w === wk.w; });
       return { wk: wk, n: l.length, p: l.length ? l.filter(function (r) { return r.ok; }).length / l.length : 1 };
     }).filter(function (x) { return x.n; }).sort(function (a, b) { return a.p - b.p; }).slice(0, 2);
+    var multiMiss = res.filter(function (r) { return r.q.multi && !r.ok && hasPick(r.pick); });
+    var partial = multiMiss.filter(function (r) { return r.pick.some(function (i) { return r.q.answer.indexOf(i) !== -1; }); }).length;
     var shown = res.map(function (r, i) { return { r: r, i: i }; }).filter(function (x) { return E.filter === "all" || !x.r.ok; });
     var review = shown.length ? shown.map(function (x) {
       var r = x.r, it = r.q.item;
-      return '<li class="' + (r.ok ? "ok" : "no") + '"><span class="rv-n">' + (x.i + 1) + "</span><div><b>" + esc(it.q) + "</b>" +
-        "<span>Your answer: " + (r.pick === null ? "<em class=\"blank\">blank</em>" : esc(r.q.options[r.pick])) + "</span>" +
-        (r.ok ? "" : '<span class="right">Correct: ' + esc(r.q.options[r.q.answer]) + "</span>") +
+      return '<li class="' + (r.ok ? "ok" : "no") + '"><span class="rv-n">' + (x.i + 1) + "</span><div><b>" + esc(it.q) + (r.q.multi && !/Choose one or more/.test(it.q) ? " (Choose one or more answers)" : "") + "</b>" +
+        "<span>Your answer: " + pickText(r.q, r.pick) + "</span>" +
+        (r.ok ? "" : '<span class="right">Correct: ' + pickText(r.q, r.q.answer) + "</span>") +
         '<span class="why">' + esc(it.why) + ' <span class="ref">' + esc(it.ref) + "</span></span></div></li>";
     }).join("") : '<li class="none hand">Nothing wrong. Full marks!</li>';
     app.innerHTML =
@@ -1036,11 +1125,12 @@
           '<div class="head"><h2 class="light-title" id="ertitle">Practice final: your result</h2>' +
             '<span class="mono">' + (E.auto ? "time ran out · " : "") + "time used " + fmtTime(E.used) + "</span></div>" +
           '<div class="result-art"><div class="y"><svg class="pat" aria-hidden="true"><rect width="100%" height="100%" fill="url(#maze)"/></svg>' +
-            '<div class="score">' + E.score + "<small>/60</small></div><div class=\"msg\">" + E.pct + "% · grade " + esc(examGrade(E.pct)) + "</div></div>" +
+            '<div class="score">' + E.score + "<small>/" + res.length + "</small></div><div class=\"msg\">" + E.pct + "% · grade " + esc(examGrade(E.pct)) + "</div></div>" +
             '<div class="bl"><svg class="pat" aria-hidden="true"><rect width="100%" height="100%" fill="url(#waves)"/></svg></div></div>' +
-          '<div class="exam-bars"><h3>By section</h3>' + secs + "<h3>By week</h3>" + weeks + "</div>" +
+          '<div class="exam-bars"><h3>By question type</h3>' + kinds + "<h3>By week</h3>" + weeks + "</div>" +
+          (partial ? '<p class="rnote hand">' + partial + " “choose one or more” " + (partial === 1 ? "answer was" : "answers were") + " partly right, which scores zero on the real paper.</p>" : "") +
           (weakest.length && weakest[0].p < 1 ? '<p class="rnote hand">Revise first: ' + weakest.map(function (x) { return "Week " + x.wk.w; }).join(" and ") + "</p>" : "") +
-          '<div class="actions"><button class="next" data-exam="cover">Take it again' + SVG.arrow + "</button>" +
+          '<div class="actions"><button class="next" data-exam="cover">New paper' + SVG.arrow + "</button>" +
             (res.some(function (r) { return !r.ok; }) ? '<button class="ghost" data-view="wrong">Often wrong</button>' : "") +
             '<button class="ghost" data-home>Back to the desk</button></div>' +
           '<p class="small-note">Grades use a common scale (A 85+, B 75+, C 65+, D 50+); your course may mark differently.</p>' +
@@ -1048,7 +1138,7 @@
         '<section class="review paper white tilt-r exam-review" aria-labelledby="erv">' +
           '<h3 class="display" id="erv" style="font-size:26px">Review</h3>' +
           '<div class="chips"><button class="chip" data-exam="f-wrong" aria-pressed="' + (E.filter === "wrong") + '">Wrong and blank (' + res.filter(function (r) { return !r.ok; }).length + ')</button>' +
-          '<button class="chip" data-exam="f-all" aria-pressed="' + (E.filter === "all") + '">All 60</button></div>' +
+          '<button class="chip" data-exam="f-all" aria-pressed="' + (E.filter === "all") + '">All ' + res.length + "</button></div>" +
           "<ol>" + review + "</ol>" +
         "</section>" +
       "</div>";
@@ -1057,7 +1147,7 @@
   function examClick(b) {
     var a = b.dataset.exam;
     if (b.dataset.examGo != null) { exam.i = +b.dataset.examGo; exam.confirm = false; return renderExam(); }
-    if (b.dataset.examPick != null) { var v = +b.dataset.examPick; exam.picks[exam.i] = exam.picks[exam.i] === v ? null : v; return renderExam(); }
+    if (b.dataset.examPick != null) { var v = +b.dataset.examPick; examPick(v); return renderExam(v); }
     if (a === "timed" || a === "untimed") { exam.timed = a === "timed"; return examCover(); }
     if (a === "start") return startExam();
     if (a === "cover") return examCover();
@@ -1073,12 +1163,14 @@
   function examKey(e) {
     if (!exam || exam.phase !== "paper" || e.metaKey || e.ctrlKey || e.altKey) return false;
     var k = e.key, map = { a: 0, b: 1, c: 2, d: 3, A: 0, B: 1, C: 2, D: 3, "1": 0, "2": 1, "3": 2, "4": 3 };
-    if (map[k] != null) { e.preventDefault(); exam.picks[exam.i] = map[k]; renderExam(); return true; }
+    if (map[k] != null) { e.preventDefault(); examPick(map[k]); renderExam(); return true; }
     if (k === "ArrowRight" && exam.i < exam.qs.length - 1) { e.preventDefault(); exam.i++; renderExam(); return true; }
     if (k === "ArrowLeft" && exam.i > 0) { e.preventDefault(); exam.i--; renderExam(); return true; }
     if (k === "f" || k === "F") { e.preventDefault(); exam.flags[exam.i] = !exam.flags[exam.i]; renderExam(); return true; }
     return true; // swallow other keys during the exam (e.g. Escape doesn't drop the paper)
   }
+  /* "Choose one or more" drill: every multi-answer question, all-or-nothing marking. */
+  function playMulti() { startGame(shuffle(MULTI_QS), "Choose one or more", "multi"); }
 
   app.addEventListener("click", function (e) {
     if (flip && e.target.closest("[data-flip]")) return toggleFlip();
@@ -1116,6 +1208,7 @@
       store.set("settings", settings); return renderHome();
     }
     if (b.dataset.opt != null) return answer(+b.dataset.opt);
+    if (b.hasAttribute("data-check-multi")) return checkMulti();
     if (b.hasAttribute("data-next")) return advance();
     if (b.hasAttribute("data-home")) return renderHome();
     if (b.hasAttribute("data-reset-all")) {
@@ -1163,7 +1256,12 @@
     if (!game || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === "Escape") return renderHome();
     if (!game.q || game.i >= game.deck.length) return;
-    if (game.picked === null && /^[1-4]$/.test(e.key)) { e.preventDefault(); return answer(+e.key - 1); }
+    var keyIdx = /^[1-4]$/.test(e.key) ? +e.key - 1 : /^[a-dA-D]$/.test(e.key) ? "abcd".indexOf(e.key.toLowerCase()) : -1;
+    if (game.picked === null && keyIdx !== -1) { e.preventDefault(); return answer(keyIdx); }
+    if (game.picked === null && game.q.multi && e.key === "Enter" && game.sel.length) {
+      if (document.activeElement && document.activeElement.matches("[data-opt]")) return; // Enter on an option toggles it
+      e.preventDefault(); return checkMulti();
+    }
     if (game.picked !== null && (e.key === "Enter" || e.key === "ArrowRight")) {
       if (document.activeElement && document.activeElement.matches("[data-next]") && e.key === "Enter") return;
       e.preventDefault(); advance();
