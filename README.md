@@ -15,15 +15,18 @@ Everything follows the format on the **Final Examination instructions page**:
 
 ## What's in it
 
-- **Weeks 1, 2, 4, 6, 8, 9, 10, 11, 12 and 14**, plus a mixed deck of everything. Week 14 is diplomatic law (VCDR Arts. 22, 29, 31, Tehran Hostages, the Asylum case, Mexico v Ecuador, head of state immunity) and state responsibility (ILC Articles 2, 4, 5, 31, 49 and the MH17 case at ICAO).
-- **358 terms**. Each time a term comes up it is asked in one of eight forms: term → meaning, meaning → term, like-I'm-5 → term, real example → term, term → like-I'm-5, term → real example, matching pairs (choose one) and correct pairs (choose one or more).
-- **469 hand-written questions**, including **64 "choose one or more"** questions across all weeks. Most are cases and scenarios where you decide which term, rule or principle applies, plus fill in the blank, odd one out, spot the difference and quick facts.
-- **86 treaty articles** named in the slides, asked in seven forms, including correct pairs (choose one or more). Plus "which article applies?" scenarios. Play them in the Article drill, the Articles style, or mixed into each week.
-- **35 case files**: exam-style problems solved in 3–4 linked steps (issue, rule, apply, conclude). Week 14 adds an embassy raid and a shot-down passenger jet.
-- **Final exam mode**: a fresh 60-question paper every attempt, in the real format. 90 minutes (about 90 seconds a question), timed or untimed. Questions are spread across Weeks 1–14 roughly by time spent on each topic, about a third of them "choose one or more". Navigator (underlined numbers are "one or more"), flags, and no feedback until you submit. Then a score, grade, breakdown by question type and by week, a count of "partly right" multi answers (which score zero), and a full review. Misses go to Often wrong.
-- **"Choose one or more" drill**: all 64 multi-answer questions in one deck, from the exam card on the home page.
-- **Often wrong**: every question you miss is saved with a tally of how often you missed it. Practise them all or week by week. A question leaves the list after you get it right twice in a row.
-- **Flip cards** for every term, by week or all together. The front shows the term. Flip it for the like-I'm-5 version, the official meaning and the slide example. Mark each card **Still learning**, or **Got it**. Got it only counts once you answer 5 quick questions on that term and get all 5 right; one miss keeps it in Still learning and adds it to Often wrong. Keys: `Space` flip, `←` `→` move, `1` still learning, `2` got it. On a phone, tap to flip and swipe to move.
+**Only exam-format questions are played.** The game has 518 of them, all multiple choice: 64 "choose one or more", the rest "choose one answer".
+
+- **Weeks 1, 2, 4, 6, 8, 9, 10, 11, 12 and 14**, plus a mixed deck of everything. Week 14 is diplomatic law and state responsibility.
+- **Hand-written questions** in each week: situations, cases, "which rule applies", odd one out and key rules, plus the questions written for the practice paper.
+- **Question style**: all exam questions, choose one only, choose one or more only, or situations only.
+- **Which article applies?**: 36 situations where you pick the governing provision.
+- **Final exam mode**: a fresh 60-question paper every attempt, in the real format. 90 minutes (about 90 seconds a question), timed or untimed. Questions are spread across Weeks 1–14 roughly by the time spent on each topic, about a third of them "choose one or more". There is a navigator (underlined numbers are "one or more") and flags, and no feedback until you submit. Then you get a score, a grade, a breakdown by question type and by week, a count of "partly right" multi answers (which score zero), and a full review. Misses go to Often wrong.
+- **"Choose one or more" drill**: all 64 multi-answer questions, from the exam card.
+- **Often wrong**: every question you miss, with a tally. It leaves after two right answers in a row.
+- **Flip cards** for every term, for revision (not a quiz). Mark each card Still learning or Got it.
+
+**Removed because they aren't exam format:** the generated term drills (like-I'm-5 options, matching pairs and so on), the generated article drills ("which article number says this?"; the exam gives the article text instead), the multi-step case files, and 11 questions on course admin or slide wording (listed in `NOT_EXAM` in `app.js`).
 
 International environmental law is on the exam's topic list but its slides weren't given to the game, so it isn't covered.
 

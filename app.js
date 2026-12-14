@@ -27,6 +27,13 @@
       INDEX[it.id] = it; return it;
     });
   });
+  // Not exam format: course admin and slide-wording trivia. Listed in the question-bank PDF.
+  var NOT_EXAM = ["1:1", "1:2", "1:15", "1:16", "1:17", "1:18", "2:3", "2:26", "8:2", "8:5", "10:10"];
+  NOT_EXAM.forEach(function (k) {
+    var p = k.split(":"), id = "q-" + p[0] + "-" + p[1];
+    QS[p[0]] = (QS[p[0]] || []).filter(function (it) { return it.id !== id; });
+    delete INDEX[id];
+  });
   var ALL_TERMS = [].concat.apply([], WEEKS.map(function (wk) { return TERMS[wk.w]; }));
   var ALL_QS = [].concat.apply([], WEEKS.map(function (wk) { return QS[wk.w]; }));
   var GLOSS = {}; // example text -> plain explanation of what that example is
@@ -52,7 +59,7 @@
     set: function (k, v) { try { localStorage.setItem("pilgame:" + k, JSON.stringify(v)); } catch (e) {} }
   };
   var settings = store.get("settings", { mode: "mix", len: 10 });
-  if (["t2m", "m2t", "e2t"].indexOf(settings.mode) !== -1) settings.mode = "terms"; // older single-form modes
+  if (["mix", "one", "multi", "apply"].indexOf(settings.mode) === -1) settings.mode = "mix"; // older drill modes were removed
   var stats = store.get("stats", {});
   stats.answered = stats.answered || 0; stats.correct = stats.correct || 0;
   stats.bestStreak = stats.bestStreak || 0; stats.best = stats.best || {}; stats.miss = stats.miss || {};
@@ -77,7 +84,7 @@
   /* ---------- Often wrong ---------- */
   function oftenWrong(week) {
     return Object.keys(stats.miss).map(function (id) { return { id: id, rec: stats.miss[id], item: INDEX[id] }; })
-      .filter(function (r) { return r.item && r.rec.m > 0 && r.rec.s < MASTER_AFTER && (week == null || r.item.w === week); })
+      .filter(function (r) { return r.item && r.item.kind === "q" && r.rec.m > 0 && r.rec.s < MASTER_AFTER && (week == null || r.item.w === week); })
       .sort(function (a, b) { return (b.rec.m - a.rec.m) || (b.rec.at - a.rec.at); });
   }
   function tally(n) {
@@ -288,19 +295,19 @@
     }
     return out;
   }
+  // Only exam-format questions are played: the hand-written bank plus the practice-paper questions.
+  // Term and article drills and the multi-step case files were removed (terms stay as flip cards).
+  function examQsFor(weeks) {
+    var qs = [].concat.apply([], weeks.map(function (w) { return QS[w] || []; }));
+    var xs = EXAM_ITEMS.filter(function (it) { return weeks.indexOf(it.w) !== -1 && (it.sec !== "C" || weeks.length > 1); });
+    return qs.concat(xs);
+  }
   function deckFor(weeks) {
-    var ts = [].concat.apply([], weeks.map(function (w) { return TERMS[w]; }));
-    var qs = [].concat.apply([], weeks.map(function (w) { return QS[w]; }));
-    var as = [].concat.apply([], weeks.map(function (w) { return artsFor(w); }))
-      .filter(function (a, i, arr) { return arr.indexOf(a) === i; });
-    if (settings.mode === "terms") return shuffle(ts);
-    if (settings.mode === "apply") return shuffle(qs);
-    var fs = [].concat.apply([], weeks.map(function (w) { return filesFor(w); }))
-      .filter(function (f, i, arr) { return arr.indexOf(f) === i; });
-    if (settings.mode === "articles") return weave(qs.filter(function (q) { return q.art; }), as);
-    if (settings.mode === "files") return shuffle(fs);
-    // case files go first in the queue of hand-written questions so short rounds still meet some
-    return weave(weave(fs, qs), ts.concat(as));
+    var all = examQsFor(weeks);
+    if (settings.mode === "one") all = all.filter(function (it) { return !isMulti(it); });
+    if (settings.mode === "multi") all = all.filter(isMulti);
+    if (settings.mode === "apply") all = all.filter(function (it) { return it.k === "scenario" || it.k === "case" || it.facts; });
+    return shuffle(all);
   }
 
   /* ---------- Game state ---------- */
@@ -389,7 +396,7 @@
       return '<li class="week-item"><button data-week="' + wk.w + '">' + bestHtml +
         '<span class="num c-' + wk.color + '">' + pad(wk.w) + "</span>" +
         '<span class="name c-' + wk.color + '">' + esc(wk.name) + "</span>" + SVG.squig(wk.color) +
-        '<span class="meta">' + TERMS[wk.w].length + " terms · " + QS[wk.w].length + " questions" + (artsFor(wk.w).length ? " · " + artsFor(wk.w).length + (artsFor(wk.w).length === 1 ? " article" : " articles") : "") +
+        '<span class="meta">' + examQsFor([wk.w]).length + " exam questions · " + examQsFor([wk.w]).filter(isMulti).length + " choose one or more" +
         (fix ? ' <span class="fix">' + fix + " to fix</span>" : "") + "</span></button></li>";
     }).join("");
 
@@ -440,25 +447,19 @@
             '<h2 class="light-title" id="mixed-title">Mixed deck</h2>' +
             '<p class="lede">Every week shuffled together, for the final exam.</p>' +
             '<button class="mixed-btn" data-week="all" aria-label="Play the mixed deck">' +
-              '<div class="mixed-art"><div class="y"><svg aria-hidden="true"><rect width="100%" height="100%" fill="url(#maze)"/></svg><span class="label">Play all ' + (ALL_TERMS.length + ALL_QS.length + ARTS.length + FILES.length) + "</span></div>" +
+              '<div class="mixed-art"><div class="y"><svg aria-hidden="true"><rect width="100%" height="100%" fill="url(#maze)"/></svg><span class="label">Play all ' + examQsFor(WEEKS.map(function (wk) { return wk.w; })).length + "</span></div>" +
               '<div class="bl"><svg aria-hidden="true"><rect width="100%" height="100%" fill="url(#waves)"/></svg></div></div>' +
             "</button>" +
           "</section>" +
-          '<section class="filecard paper tilt-l" aria-labelledby="file-title">' +
-            '<div class="sticky"><span class="small">exam-style!</span></div>' +
-            '<h2 class="light-title" id="file-title">Case files</h2>' +
-            '<p class="lede">' + FILES.length + ' situations to solve step by step: spot the issue, pick the rule, apply it, conclude. Genocide abroad, a strike across the Taiwan Strait, pirates, vetoes, refugees, prisoners of war…</p>' +
-            '<button class="next small" data-week="files">Open a case file' + SVG.arrow + "</button>" +
-          "</section>" +
           '<section class="artcard paper white tilt-r" aria-labelledby="art-title">' +
-            '<h2 class="light-title" id="art-title">Article drill</h2>' +
-            '<p class="lede">All ' + ARTS.length + ' articles from the slides, from UN Charter Art. 2(4) to Common Article 3, plus ' + ART_QS.length + ' "which article applies?" cases.</p>' +
+            '<h2 class="light-title" id="art-title">Which article applies?</h2>' +
+            '<p class="lede">' + ART_QS.length + ' situations where you pick the governing provision, from UN Charter Art. 2(4) to Common Article 3. The exam expects you to know the key UN Charter provisions.</p>' +
             '<div class="art-tabs" aria-hidden="true">' + ["2(4)", "51", "42", "25", "38(1)", "26", "CA 3"].map(function (x, i) { return '<span class="c' + i + '">' + x + "</span>"; }).join("") + "</div>" +
-            '<button class="next small" data-week="arts">Play the articles' + SVG.arrow + "</button>" +
+            '<button class="next small" data-week="arts">Play them' + SVG.arrow + "</button>" +
           "</section>" +
           '<section class="email paper white tilt-r" aria-label="Your progress">' +
             '<p class="mono"><b>From:</b> Term Game<br><b>To:</b> You<br><b>Subject:</b> Re: Your progress<br><b>Date:</b> ' + esc(today) + "</p><hr>" +
-            '<div class="stat"><span>Terms + questions</span><b>' + (ALL_TERMS.length + ALL_QS.length + ARTS.length + FILES.length) + "</b></div>" +
+            '<div class="stat"><span>Exam-format questions</span><b>' + examQsFor(WEEKS.map(function (wk) { return wk.w; })).length + "</b></div>" +
             '<div class="stat"><span>Questions answered</span><b>' + stats.answered + "</b></div>" +
             '<div class="stat"><span>Accuracy</span><b>' + acc + "</b></div>" +
             '<div class="stat"><span>Best streak</span><b>' + (stats.bestStreak || 0) + "</b></div>" +
@@ -469,7 +470,7 @@
           '<aside class="doodle-card tilt-xl">' +
             '<span class="mono" style="color:#9d988d">PIL · Weeks 1–14</span>' +
             '<span class="hand">pick a week, circle the right answer</span>' +
-            "<p>Exam-format only: (a)–(d), choose one or choose one or more. Cases, scenarios, article text to apply, odd one out and quick facts. Every term also comes up in eight forms, from matching pairs to real examples.</p>" +
+            "<p>Exam-format questions only: (a)–(d), choose one or choose one or more. Situations, cases, article text to apply, odd one out and key rules. Terms are on the flip cards.</p>" +
             '<div class="doodle-grid" aria-hidden="true">' + SVG.doodles.join("") + "</div>" +
             '<div class="blocks" aria-hidden="true"><div class="g">' + SVG.blockG + '</div><div class="b">' + SVG.blockB + '</div><div class="o">' + SVG.blockO + "</div></div>" +
           "</aside>" +
@@ -477,7 +478,7 @@
 
         '<section class="settings paper tilt-r" aria-label="Game settings">' +
           '<div class="setting"><h3>Question style</h3><div class="chips">' +
-            chip("mode", "mix", "Mix it up") + chip("mode", "apply", "Cases & scenarios") + chip("mode", "terms", "Terms, 8 forms") + chip("mode", "articles", "Articles") + chip("mode", "files", "Case files") +
+            chip("mode", "mix", "All exam questions") + chip("mode", "one", "Choose one") + chip("mode", "multi", "Choose one or more") + chip("mode", "apply", "Situations only") +
           "</div></div>" +
           '<div class="setting"><h3>Round length</h3><div class="chips">' +
             chip("len", 10, "10 questions") + chip("len", 20, "20 questions") + chip("len", "all", "Whole week") +
@@ -712,10 +713,10 @@
         '<div class="flip-ctrl">' +
           '<button class="round prev" data-flip-nav="-1" aria-label="Previous card"' + (flip.i === 0 ? " disabled" : "") + ">" + SVG.arrow + "</button>" +
           '<button class="ghost light" data-flip-mark="0">Still learning</button>' +
-          '<button class="next got" data-flip-mark="1" title="Answer 5 quick questions to confirm">Got it</button>' +
+          '<button class="next got" data-flip-mark="1">Got it</button>' +
           '<button class="round" data-flip-nav="1" aria-label="' + (last ? "Finish deck" : "Next card") + '">' + SVG.arrow + "</button>" +
         "</div>" +
-        '<p class="hint">Keys: <kbd>Space</kbd> flip, <kbd>←</kbd> <kbd>→</kbd> move, <kbd>1</kbd> still learning, <kbd>2</kbd> got it (then 5 quick questions to confirm), <kbd>Esc</kbd> back to the desk. On a phone, swipe left or right.</p>';
+        '<p class="hint">Keys: <kbd>Space</kbd> flip, <kbd>←</kbd> <kbd>→</kbd> move, <kbd>1</kbd> still learning, <kbd>2</kbd> got it, <kbd>Esc</kbd> back to the desk. On a phone, swipe left or right.</p>';
     }
 
     app.innerHTML =
@@ -913,8 +914,7 @@
   function playWeek(key) {
     if (key === "all") return startGame(deckFor(WEEKS.map(function (wk) { return wk.w; })), "Mixed deck", "all");
     if (key === "wrong") return playWrong("all");
-    if (key === "arts") return startGame(weave(ART_QS, ARTS), "Article drill", "arts");
-    if (key === "files") return startGame(shuffle(FILES), "Case files", "files");
+    if (key === "arts") return startGame(shuffle(ART_QS), "Which article applies?", "arts");
     if (key === "multi") return playMulti();
     var w = +key, wk = weekMeta(w);
     startGame(deckFor([w]), "Week " + pad(w) + " · " + wk.name, w);
@@ -1183,7 +1183,7 @@
       if (b.dataset.flipWeek || b.dataset.flipOpt) flip.check = null;
       if (b.dataset.flipWeek) { flip.key = b.dataset.flipWeek; buildFlipDeck(); return renderFlip(); }
       if (b.dataset.flipNav) return navFlip(+b.dataset.flipNav);
-      if (b.dataset.flipMark) return b.dataset.flipMark === "1" ? startCheck() : markCard(false);
+      if (b.dataset.flipMark) return markCard(b.dataset.flipMark === "1");
       if (b.dataset.checkOpt != null) return checkAnswer(+b.dataset.checkOpt);
       if (b.hasAttribute("data-check-next")) return checkNext();
       if (b.hasAttribute("data-check-cancel")) return cancelCheck();
@@ -1250,7 +1250,7 @@
       if (e.key === "ArrowRight") { e.preventDefault(); return navFlip(1); }
       if (e.key === "ArrowLeft") { e.preventDefault(); return navFlip(-1); }
       if (e.key === "1") return markCard(false);
-      if (e.key === "2") return startCheck();
+      if (e.key === "2") return markCard(true);
       return;
     }
     if (!game || e.metaKey || e.ctrlKey || e.altKey) return;
