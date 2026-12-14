@@ -23,9 +23,10 @@
       INDEX[it.id] = it; return it;
     });
     QS[wk.w] = ((window.PIL_QUESTIONS || {})[wk.w] || []).map(function (r, i) {
-      var it = { kind: "q", id: "q-" + wk.w + "-" + i, w: wk.w, k: r.k, q: r.q, o: r.o, a: r.a, why: r.why, eli: r.eli, ref: r.ref, art: !!r.art };
+      var it = { kind: "q", id: "q-" + wk.w + "-" + i, w: wk.w, k: r.k, q: r.q, o: r.o, a: r.a, why: r.why, eli: r.eli, ref: r.ref, src: r.src || null, drop: r.drop };
       INDEX[it.id] = it; return it;
-    });
+    }).filter(function (it) { if (it.drop) delete INDEX[it.id]; return !it.drop; }); // apply.js drops memory questions
+
   });
   // Not exam format: course admin and slide-wording trivia. Listed in the question-bank PDF.
   var NOT_EXAM = ["1:1", "1:2", "1:15", "1:16", "1:17", "1:18", "2:3", "2:26", "8:2", "8:5", "10:10"];
@@ -45,7 +46,15 @@
     INDEX[it.id] = it; return it;
   });
   function artsFor(w) { return ARTS.filter(function (a) { return a.weeks.indexOf(w) !== -1; }); }
-  var ART_QS = ALL_QS.filter(function (q) { return q.art; });
+  // "Apply the article": the article text is given (printed above the question, or quoted in the stem).
+  function givesArticle(q) { return !!(q.src || /^Art(icle)?\.? [^:]{1,60}: ["“]/.test(q.q)); }
+  var ART_QS = ALL_QS.filter(givesArticle);
+  function srcBox(it) {
+    if (!it.src || !it.src.length) return "";
+    return '<div class="casefile artbox"><p class="cf-title">The article (given in the question)</p>' + it.src.map(function (s) {
+      return '<p class="cf-facts"><b>' + esc(s[0]) + ':</b> “' + esc(s[1]) + '”</p>';
+    }).join("") + "</div>";
+  }
   // Case files: a situation solved in linked steps (issue → rule → apply → conclude).
   var FILES = (window.PIL_FILES || []).map(function (r, i) {
     var it = { kind: "file", id: "f-" + i, weeks: r.w, w: r.w[r.w.length - 1], t: r.title, facts: r.facts, steps: r.steps };
@@ -452,8 +461,8 @@
             "</button>" +
           "</section>" +
           '<section class="artcard paper white tilt-r" aria-labelledby="art-title">' +
-            '<h2 class="light-title" id="art-title">Which article applies?</h2>' +
-            '<p class="lede">' + ART_QS.length + ' situations where you pick the governing provision, from UN Charter Art. 2(4) to Common Article 3. The exam expects you to know the key UN Charter provisions.</p>' +
+            '<h2 class="light-title" id="art-title">Apply the article</h2>' +
+            '<p class="lede">' + ART_QS.length + ' questions that give you the article text and a set of facts, like the final. It is not a memory test: you never have to name an article number, only read the text and apply it.</p>' +
             '<div class="art-tabs" aria-hidden="true">' + ["2(4)", "51", "42", "25", "38(1)", "26", "CA 3"].map(function (x, i) { return '<span class="c' + i + '">' + x + "</span>"; }).join("") + "</div>" +
             '<button class="next small" data-week="arts">Play them' + SVG.arrow + "</button>" +
           "</section>" +
@@ -832,6 +841,7 @@
           (!isFile && it.facts ? '<div class="casefile"><p class="cf-title">Problem question facts</p><p class="cf-facts">' + esc(it.facts) + "</p></div>" : "") +
           (isFile ? '<div class="casefile"><p class="cf-title">' + esc(it.t) + '</p><p class="cf-facts">' + esc(it.facts) + "</p>" +
             '<ol class="cf-steps">' + q.steps.map(function (st, i) { return '<li class="' + (i < q.picks.length ? (q.picks[i] ? "ok" : "no") : i === q.step ? "now" : "") + '">' + esc(st.tag) + "</li>"; }).join("") + "</ol></div>" : "") +
+          (!isFile ? srcBox(it) : "") +
           '<p class="ask c-' + wk.color + '">' + (isFile ? esc(q.steps[q.step].tag) + ". Apply the law." : ASK[q.type]) + kindTag + "</p>" +
           '<h2 class="prompt' + (promptLong ? " long" : "") + '" id="qprompt" tabindex="-1">' + esc(q.prompt) + " " + chooseLine(q.multi) + "</h2>" +
           (q.promptGloss ? '<p class="prompt-gloss"><span class="label">What this is</span>' + esc(q.promptGloss) + "</p>" : "") +
@@ -914,7 +924,7 @@
   function playWeek(key) {
     if (key === "all") return startGame(deckFor(WEEKS.map(function (wk) { return wk.w; })), "Mixed deck", "all");
     if (key === "wrong") return playWrong("all");
-    if (key === "arts") return startGame(shuffle(ART_QS), "Which article applies?", "arts");
+    if (key === "arts") return startGame(shuffle(ART_QS), "Apply the article", "arts");
     if (key === "multi") return playMulti();
     var w = +key, wk = weekMeta(w);
     startGame(deckFor([w]), "Week " + pad(w) + " · " + wk.name, w);
@@ -937,9 +947,9 @@
   ];
   var EXAM_ITEMS = (window.PIL_EXAM || []).map(function (r, i) {
     var it = { kind: "q", exam: true, id: "x-" + i, w: r.w, sec: r.sec, k: r.sec === "C" ? "case" : r.sec === "B" ? "scenario" : "fact",
-      q: r.q, o: r.o, a: r.a || 0, why: r.why, ref: r.ref, facts: r.sec === "C" ? window.PIL_EXAM_FACTS : "", t: r.sec === "C" ? "Problem question" : "" };
+      q: r.q, o: r.o, a: r.a || 0, why: r.why, ref: r.ref, facts: r.sec === "C" ? window.PIL_EXAM_FACTS : "", t: r.sec === "C" ? "Problem question" : "", src: r.src || null, drop: r.drop };
     INDEX[it.id] = it; return it;
-  });
+  }).filter(function (it) { if (it.drop) delete INDEX[it.id]; return !it.drop; });
   var MULTI_QS = ALL_QS.filter(isMulti);
   function examPool(w) {
     var written = EXAM_ITEMS.filter(function (it) { return it.w === w; });
@@ -1049,6 +1059,7 @@
         '<section class="qcard paper white holes tilt-l exam-card" aria-labelledby="qprompt">' +
           '<div class="meta-row"><span class="mono"><b>Question ' + n + "</b></span><span class=\"mono\">" + n + " / " + total + "</span></div>" +
           (it.facts ? '<div class="casefile"><p class="cf-title">Problem question: read the facts</p><p class="cf-facts">' + esc(it.facts) + "</p></div>" : "") +
+          srcBox(it) +
           '<h2 class="prompt long" id="qprompt" tabindex="-1">' + esc(q.multi ? it.q.replace(/\s*\(Choose one or more answers\)\s*$/, "") : it.q) + " " + chooseLine(q.multi) + "</h2>" +
           '<ol class="options">' + opts + "</ol>" +
           '<div class="exam-actions">' +

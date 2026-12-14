@@ -486,3 +486,7 @@ button{font:inherit; color:inherit}
 .opt.picked .mark.circle path{stroke:#2d6bea}
 .exam-nav button.multi{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
 .exam-btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* article text given in the question (apply.js) */
+.artbox{background:#dfe8f6}
+.artbox .cf-facts{font-family:inherit; font-size:14.5px; line-height:1.55}
+.artbox .cf-facts b{font-weight:600}
